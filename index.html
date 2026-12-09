@@ -251,6 +251,9 @@
           <input type="file" id="gdpr" accept=".zip,.csv,.json" multiple style="color:var(--muted)">
           <span class="hint" id="gdprStatus"></span>
         </div>
+        <div class="hint" style="margin-top:12px">Прошедшие месяцы логов, дата первого значка модератора и проверенные истёкшие подписки сохраняются в этом браузере:
+          при следующем сборе они не скачиваются заново, поэтому повторный сбор быстрее и надёжнее.
+          <button class="btn ghost small" id="clearCache" type="button">Забыть сохранённые данные</button> <span id="cacheStatus"></span></div>
       </details>
     </div>
 
@@ -284,7 +287,7 @@ const PAGE_HTML = (() => {
   return '<!DOCTYPE html>\n' + c.outerHTML;
 })();
 const YEAR = 2026;
-const APP_VERSION = '2.0';                                  // видна в шапке и в названии закладки
+const APP_VERSION = '2.1';                                  // видна в шапке и в названии закладки
 const Y_START = new Date(Date.UTC(YEAR, 0, 1)).toISOString();
 const Y_END = new Date(Math.min(Date.now(), Date.UTC(YEAR + 1, 0, 1))).toISOString();
 const ON_TWITCH = self.origin === 'https://www.twitch.tv';
@@ -321,25 +324,53 @@ $('#reduced').addEventListener('change', e => document.body.classList.toggle('re
 $('#closeX').addEventListener('click', () => { try { parent.document.getElementById('recap26-frame')?.remove(); } catch {} });
 
 // ---------- сеть ----------
-// не больше 4 одновременных запросов к одному сервису, чтобы не упираться в их лимиты
+// К каждому сервису — не больше 4 одновременных запросов. При сбое сервис «остывает» (пауза 1,5→20 с для всех
+// запросов к нему) и число одновременных запросов снижается до 1; после серии успешных ответов растёт обратно.
 const hostSlots = {};
+const hs = host => hostSlots[host] ||= { active: 0, limit: 4, queue: [], coolUntil: 0, fails: 0, oks: 0 };
 async function withHostSlot(host, fn) {
-  const s = hostSlots[host] ||= { active: 0, queue: [] };
-  while (s.active >= 4) await new Promise(r => s.queue.push(r));
+  const s = hs(host);
+  while (s.active >= s.limit) await new Promise(r => s.queue.push(r));
   s.active++;
-  try { return await fn(); } finally { s.active--; s.queue.shift()?.(); }
+  try {
+    const wait = s.coolUntil - Date.now(); if (wait > 0) await sleep(wait);
+    return await fn();
+  } finally { s.active--; s.queue.shift()?.(); }
 }
-async function getJSON(url, { timeout = 60000, ok404 = false } = {}) {
-  return withHostSlot(new URL(url).origin, async () => {
-    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeout);
+function hostOk(host) { const s = hs(host); s.fails = 0; if (++s.oks >= 6 && s.limit < 4) { s.limit++; s.oks = 0; s.queue.shift()?.(); } }
+function hostFail(host) { const s = hs(host); s.oks = 0; s.fails++; s.limit = Math.max(1, s.limit - 1); s.coolUntil = Date.now() + Math.min(20000, 1500 * 2 ** Math.min(s.fails - 1, 4)); }
+const netStats = { logs: 0, cached: 0 };
+async function httpGet(url, { timeout = 60000, ok404 = false, as = 'json' } = {}) {
+  const host = new URL(url).origin;
+  return withHostSlot(host, async () => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout);
+    let httpErr = false;
     try {
+      if (LOG_HOSTS.includes(host)) netStats.logs++;
       const r = await fetch(url, { signal: ctl.signal });
-      if (r.status === 404 && ok404) return null;
-      if (!r.ok) throw new Error(r.status + ' ' + url.replace(/^https:\/\//, '').slice(0, 60));
-      return await r.json();
-    } finally { clearTimeout(t); }
+      if (r.status === 404 && ok404) { hostOk(host); return null; }
+      if (!r.ok) { httpErr = true; if (r.status === 429 || r.status >= 500) hostFail(host); throw new Error(r.status + ' ' + url.replace(/^https:\/\//, '').slice(0, 60)); }
+      const v = as === 'text' ? await r.text() : await r.json();
+      hostOk(host);
+      return v;
+    } catch (e) { if (!httpErr) hostFail(host); throw e; }
+    finally { clearTimeout(t); }
   });
 }
+const getJSON = (url, o = {}) => httpGet(url, { ...o, as: 'json' });
+// постоянное хранилище для неизменяемых данных (прошедшие месяцы логов и т. п.) — IndexedDB, не трогает localStorage сайта
+const idb = (() => {
+  let dbp = null;
+  const open = () => dbp ||= new Promise(res => {
+    try { const r = indexedDB.open('recap26', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }
+    catch { res(null); }
+  });
+  const run = async (mode, fn) => {
+    const db = await open(); if (!db) return null;
+    return new Promise(res => { try { const tx = db.transaction('kv', mode), rq = fn(tx.objectStore('kv')); tx.oncomplete = () => res(rq?.result ?? null); tx.onerror = tx.onabort = () => res(null); } catch { res(null); } });
+  };
+  return { get: k => run('readonly', st => st.get(k)), set: (k, v) => run('readwrite', st => st.put(v, k)), clear: () => run('readwrite', st => st.clear()) };
+})();
 async function pool(items, n, fn) {
   const out = new Array(items.length); let i = 0;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
@@ -475,8 +506,8 @@ async function modSummaryRange(channelId, meId, start, end, dbg) {
 async function modSummary(channelId, meId) {
   const dbg = [];
   const whole = await modSummaryRange(channelId, meId, Y_START, Y_END, dbg);
-  if (!whole.error && whole.rows > 0) return { ...whole, dbg };
-  // за год целиком сводка пустая или не принимается — пробуем по месяцам
+  if (!whole.error) return { ...whole, dbg };                 // пустая сводка по месяцам тоже будет пустой — не тратим 12 запросов
+  // за год целиком сводка не принимается — пробуем по месяцам
   const acc = { rows: 0, listed: false, truncated: false, monthly: true, bans: 0, timeouts: 0, warns: 0, deleted: 0 };
   let ok = 0, lastErr = whole.error || null;
   for (const [st, en] of monthWindows()) {
@@ -571,31 +602,50 @@ async function modStatsFor(ch, meId) {
 // «предохранитель»: логгер, который ни разу не ответил и упал 3 раза подряд, на время сбора пропускается
 const hostHealth = {};
 const hostDown = h => { const x = hostHealth[h]; return !!x && !x.ok && x.fails >= 3; };
-async function getJSONRetry(url, opts, tries = 3) {
+async function getRetry(url, opts, tries = 3) {
   const host = new URL(url).origin, hh = hostHealth[host] ||= { ok: false, fails: 0 };
   if (hostDown(host)) throw new Error('логгер недоступен');
   for (let i = 0; ; i++) {
-    try { const r = await getJSON(url, opts); hh.ok = true; hh.fails = 0; return r; }
+    try { const r = await httpGet(url, opts); hh.ok = true; hh.fails = 0; return r; }
     catch (e) {
       const status = +(String(e.message).match(/^(\d{3}) /) || [])[1];
       if (i >= tries - 1 || (status >= 400 && status < 500 && status !== 429) || hostDown(host)) { if (!hh.ok) hh.fails++; throw e; }
-      await sleep(900 * (i + 1) + Math.random() * 500);
+      await sleep(300 + Math.random() * 400);        // основная пауза — «остывание» сервиса в withHostSlot
     }
   }
 }
+const getJSONRetry = (url, opts = {}, tries) => getRetry(url, { ...opts, as: 'json' }, tries);
+// логи в текстовом формате IRC: в 2,5 раза легче JSON, теги те же
+function parseRawLog(txt) {
+  const out = [];
+  for (let line of txt.split('\n')) {
+    if (line.charCodeAt(0) !== 64) continue;          // строки начинаются с «@теги»
+    line = line.replace(/\r$/, '');
+    const sp = line.indexOf(' '); if (sp < 0) continue;
+    const m = /^:\S+ ([A-Z]+) #\S+(?: :([\s\S]*))?$/.exec(line.slice(sp + 1)); if (!m) continue;
+    const tags = ircTags(line);
+    let text = m[2] || '';
+    if (text.startsWith('\u0001ACTION ') && text.endsWith('\u0001')) text = text.slice(8, -1);   // /me
+    out.push({ type: m[1] === 'PRIVMSG' ? 1 : m[1] === 'USERNOTICE' ? 4 : m[1] === 'CLEARCHAT' ? 2 : m[1] === 'CLEARMSG' ? 3 : 0,
+               timestamp: new Date(+tags['tmi-sent-ts'] || 0).toISOString(), text, tags });
+  }
+  return out;
+}
 // один месяц логов: логгер перечислил его в /list, значит пустой ответ — сбой под нагрузкой; повторяем, потом другой логгер
 async function fetchMonth(channel, user, m, host, pause = 1200, year = YEAR) {
-  const path = `/channel/${channel}/user/${user}/${year}/${m}?json=1`;
+  const path = `/channel/${channel}/user/${user}/${year}/${m}?raw`;
   for (const h of [host, host, ...LOG_HOSTS.filter(x => x !== host)]) {
     try {
-      const d = await getJSONRetry(h + path, { ok404: true, timeout: 120000 }, 3);
-      if (d?.messages?.length) return d.messages;
+      const txt = await getRetry(h + path, { ok404: true, timeout: 120000, as: 'text' }, 3);
+      const msgs = txt ? parseRawLog(txt) : [];
+      if (msgs.length) return msgs;
     } catch {}
     await sleep(pause);
   }
   return null;
 }
-async function fetchUserLogs(channel, user, tries = 2) {
+// список месяцев, за которые у логгера есть логи пользователя в канале (лёгкий запрос)
+async function listUserLogs(channel, user, tries = 2) {
   // логгеры пишут разные каналы: «нет логов» (404) от одного не значит, что их нет у другого.
   // Поэтому если хоть один логгер не ответил, канал считается непроверенным и перепроверяется.
   let errored = false;
@@ -603,18 +653,12 @@ async function fetchUserLogs(channel, user, tries = 2) {
     let list;
     try { list = await getJSONRetry(`${host}/list?channel=${channel}&user=${user}`, { ok404: true }, tries); }
     catch { errored = true; continue; }
-    if (!list) continue;                         // 404: у этого логгера нет логов пользователя в канале
+    if (!list) continue;
     const months = (list.availableLogs || []).filter(x => +x.year === YEAR).map(x => +x.month).sort((a, b) => a - b);
     if (!months.length) continue;
-    const msgs = [], failed = [];
-    await pool(months, 2, async m => {
-      const got = await fetchMonth(channel, user, m, host);
-      if (got) for (const x of got) msgs.push(x); else failed.push(m);
-    });
-    const allMonths = (list.availableLogs || []).map(x => ({ y: +x.year, m: +x.month }));
-    return { host, months, allMonths, msgs, failed: failed.sort((a, b) => a - b) };
+    return { host, months, allMonths: (list.availableLogs || []).map(x => ({ y: +x.year, m: +x.month })) };
   }
-  return { host: null, months: [], allMonths: [], msgs: [], failed: [], listFailed: errored };
+  return { host: null, months: [], allMonths: [], listFailed: errored };
 }
 const seventvCache = {};
 async function get7tvSet(twitchId) {
@@ -688,6 +732,8 @@ function mergeAnalysis(c, a, add) {
 // «модератор с»: первое сообщение со значком модератора в логах чата, от самого старого месяца
 async function findFirstModBadge(c, user) {
   if (!c?.logHost) return null;
+  const key = `fb:${c.logHost}:${c.login}:${user}:${YEAR}`, saved = await idb.get(key);
+  if (saved) { netStats.cached++; return saved; }
   const before = (c.allMonths || []).filter(x => x.y < YEAR).sort((a, b) => a.y - b.y || a.m - b.m);
   let seenInfo = false, lastNonModAt = null; const gaps = [];
   for (const { y, m } of before.slice(0, 60)) {
@@ -695,7 +741,11 @@ async function findFirstModBadge(c, user) {
     if (!got) { gaps.push(`${y}-${String(m).padStart(2, '0')}`); continue; }
     const msgs = got.filter(x => (x.type === undefined || x.type === 1) && informative(x.tags)).sort((a, b) => (a.timestamp < b.timestamp ? -1 : 1));
     for (const x of msgs) {
-      if (/(^|,)moderator\//.test(x.tags.badges || '')) return { at: x.timestamp, beforeCoverage: !seenInfo, lastNonModAt, gaps: gaps.length ? gaps : undefined };
+      if (/(^|,)moderator\//.test(x.tags.badges || '')) {
+        const res = { at: x.timestamp, beforeCoverage: !seenInfo, lastNonModAt, gaps: gaps.length ? gaps : undefined };
+        if (!gaps.length) idb.set(key, res);               // найдено в прошлых годах без пропусков — больше не пересчитываем
+        return res;
+      }
       seenInfo = true; lastNonModAt = x.timestamp;
     }
   }
@@ -707,7 +757,8 @@ async function findFirstModBadge(c, user) {
 }
 async function modSinceFor(ch, c, me) {
   try { ch.badgeSince = await findFirstModBadge(c, me.login); } catch {}
-  try {                                                // официальный список модераторов Twitch (через api.ivr.fi): дата последнего назначения
+  if (ch.since) ch.twitchGrantedAt = ch.since;          // roles.tv уже дал дату из списка модераторов Twitch
+  else try {                                           // официальный список модераторов Twitch (через api.ivr.fi): дата последнего назначения
     const d = await getJSON(`https://api.ivr.fi/v2/twitch/modvip/${ch.login}`);
     const x = (d?.mods || []).find(x => x.id === me.id || x.login?.toLowerCase() === me.login);
     if (x?.grantedAt) ch.twitchGrantedAt = x.grantedAt;
@@ -771,7 +822,7 @@ async function fetchExpiredSubs() {
     if (!conn.pageInfo?.hasNextPage) break;
     cursor = conn.edges?.at(-1)?.cursor; if (!cursor) break;
   }
-  return items.map(n => ({ channel: n.channelOwner.displayName || n.channelOwner.login, channelLogin: n.channelOwner.login.toLowerCase(),
+  return items.map(n => ({ id: n.id, channel: n.channelOwner.displayName || n.channelOwner.login, channelLogin: n.channelOwner.login.toLowerCase(),
     avatar: n.channelOwner.profileImageURL || null, start: n.tenure?.start || null, end: n.tenure?.end || null, months: n.tenure?.months ?? null, tier: n.product?.tier || null }));
 }
 // дни для поиска: начало подписки ±1 день; если начала нет или оно далеко — ещё «конец минус месяц» ±1 день
@@ -803,9 +854,10 @@ async function scanDayForGift(host, channel, d, me) {
     return { at: new Date(ts).toISOString(), gifter: t['display-name'] || t.login || '—', gifterLogin: t.login || null, months: +t['msg-param-gift-months'] || 1, mass, anon: t.login === 'ananonymousgifter' };
   };
   try {
+    return await withHostSlot(host, async () => {                       // тяжёлые дневные логи — с общим ограничением нагрузки
     const r = await fetch(url, { signal: ctl.signal });
-    if (r.status === 404) return { ok: true, found: null };
-    if (!r.ok || !r.body) return { ok: false, error: 'HTTP ' + r.status };
+    if (r.status === 404) { hostOk(host); return { ok: true, found: null }; }
+    if (!r.ok || !r.body) { if (r.status === 429 || r.status >= 500) hostFail(host); return { ok: false, error: 'HTTP ' + r.status }; }
     const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
     for (;;) {                                            // читаем потоком и останавливаемся, как только нашли подарок
       const { value, done } = await reader.read();
@@ -813,13 +865,21 @@ async function scanDayForGift(host, channel, d, me) {
       expiredBytes += value.length;
       buf += dec.decode(value, { stream: true });
       let nl;
-      while ((nl = buf.indexOf('\n')) >= 0) { const f = check(buf.slice(0, nl)); buf = buf.slice(nl + 1); if (f) { ctl.abort(); return { ok: true, found: f }; } }
+      while ((nl = buf.indexOf('\n')) >= 0) { const f = check(buf.slice(0, nl)); buf = buf.slice(nl + 1); if (f) { hostOk(host); ctl.abort(); return { ok: true, found: f }; } }
     }
+    hostOk(host);
     return { ok: true, found: buf ? check(buf) : null };
-  } catch (e) { return { ok: false, error: e.name === 'AbortError' ? 'таймаут' : e.message }; }
+    });
+  } catch (e) { if (e.name !== 'AbortError') hostFail(host); return { ok: false, error: e.name === 'AbortError' ? 'таймаут' : e.message }; }
   finally { clearTimeout(timer); }
 }
 async function checkExpiredGift(x, me) {
+  const key = `gx:${me.id}:${x.id || x.channelLogin + ':' + x.start + ':' + x.end}`, saved = await idb.get(key);
+  if (saved) { Object.assign(x, saved, { cached: true }); netStats.cached++; return; }
+  await checkExpiredGiftNet(x, me);
+  if (x.status === 'gift' || x.status === 'nogift') idb.set(key, { status: x.status, gift: x.gift || null, checkedDays: x.checkedDays });
+}
+async function checkExpiredGiftNet(x, me) {
   x.checkedDays = 0; x.hadErrors = false;
   for (const { d } of giftSearchDays(x)) {
     if (expiredBytes > EXPIRED_BUDGET) { x.status = 'limit'; return; }
@@ -877,31 +937,52 @@ async function fetchTopClips(chs) {
   list.forEach((c, k) => { for (const e of data['c' + k]?.clips?.edges || []) if (e?.node && String(e.node.createdAt || '').startsWith(String(YEAR))) out.push(normClip(e.node)); });
   return out.sort((a, b) => b.views - a.views);
 }
+function summarize(msgs, seven, sevenGlobal) {        // сводка одного месяца (её и сохраняем)
+  const tw = {}, sv = {};
+  const a = analyze(msgs, seven, sevenGlobal, tw, sv);
+  return { ...a, tw, sv };
+}
+function applySummary(c, sum, agg) {
+  mergeAnalysis(c, sum, true);
+  for (const [id, e] of Object.entries(sum.tw || {})) (agg.twitch[id] ||= { id, name: e.name, count: 0 }).count += e.count;
+  for (const [id, e] of Object.entries(sum.sv || {})) (agg.seventv[id] ||= { id, name: e.name, count: 0 }).count += e.count;
+}
+const monthIsFinal = m => Date.UTC(YEAR, m, 1) + 864e5 < Date.now();    // месяц закончился больше суток назад — логи уже не изменятся
+async function scanMonth(c, m, login, ctx, pause) {
+  const key = `lm:${c.logHost}:${c.login}:${login}:${YEAR}-${m}`, final = monthIsFinal(m);
+  let sum = final ? await idb.get(key) : null;
+  if (sum) netStats.cached++;
+  else {
+    const msgs = await fetchMonth(c.login, login, m, c.logHost, pause);
+    if (!msgs) return false;
+    sum = summarize(msgs, await ctx.seven(c), ctx.sevenGlobal);
+    if (final) idb.set(key, sum);
+  }
+  applySummary(c, sum, ctx.agg);
+  return true;
+}
+async function scanChannel(c, login, ctx, tries) {
+  const lst = await listUserLogs(c.login, login, tries);
+  Object.assign(c, { months: lst.months, allMonths: lst.allMonths, logHost: lst.host, scanned: true, listFailed: !!lst.listFailed, failedMonths: [] });
+  mergeAnalysis(c, { count: 0 }, false);                // обнуляем счётчики канала
+  if (!lst.host) return;
+  await pool(lst.months, 2, async m => { if (!(await scanMonth(c, m, login, ctx))) c.failedMonths.push(m); });
+  c.failedMonths.sort((a, b) => a - b);
+}
+async function scanContext(agg) {
+  return { agg, sevenGlobal: await get7tvSet('global'), seven: async c => c.id ? await get7tvSet(c.id) : new Map() };
+}
 async function scanChatLogs(list, login) {
-  const sevenGlobal = await get7tvSet('global');
-  const twitchAgg = {}, sevenAgg = {};
-  const seven = async c => c.id ? await get7tvSet(c.id) : new Map();
+  const ctx = await scanContext({ twitch: {}, seventv: {} });
+  netStats.logs = 0; netStats.cached = 0;
   prog.add(list.length);
-  await pool(list, 3, async c => {
-    const logs = await fetchUserLogs(c.login, login);
-    let a = { count: 0, sawMod: false };
-    if (logs.msgs.length) a = analyze(logs.msgs, await seven(c), sevenGlobal, twitchAgg, sevenAgg);
-    Object.assign(c, { months: logs.months, allMonths: logs.allMonths, logHost: logs.host, scanned: true, failedMonths: logs.failed, listFailed: !!logs.listFailed });
-    mergeAnalysis(c, a, false);
-    prog.tick();
-  });
+  await pool(list, 3, async c => { await scanChannel(c, login, ctx, 2); prog.tick(); });
   // каналы, где не ответил даже список месяцев, — запрашиваем заново по одному
   const relist = list.filter(c => c.listFailed);
   if (relist.length && LOG_HOSTS.every(hostDown)) log(`⚠ логгеры недоступны — не проверено каналов: ${relist.length}`);
   else if (relist.length) {
     log(`↻ повторно запрашиваю логи: ${relist.map(c => c.login).join(', ')}`);
-    for (const c of relist) {
-      await sleep(hostDown(LOG_HOSTS[0]) ? 300 : 2500);
-      const logs = await fetchUserLogs(c.login, login, 4);
-      const a = logs.msgs.length ? analyze(logs.msgs, await seven(c), sevenGlobal, twitchAgg, sevenAgg) : { count: 0, sawMod: false };
-      Object.assign(c, { months: logs.months, allMonths: logs.allMonths, logHost: logs.host, failedMonths: logs.failed, listFailed: !!logs.listFailed });
-      mergeAnalysis(c, a, false);
-    }
+    for (const c of relist) { await sleep(hostDown(LOG_HOSTS[0]) ? 300 : 1500); await scanChannel(c, login, ctx, 4); }
   }
   // второй, медленный проход по месяцам, которые не загрузились с первого раза
   const retry = list.filter(c => c.failedMonths?.length);
@@ -909,12 +990,7 @@ async function scanChatLogs(list, login) {
     log(`↻ дозагружаю пропущенные месяцы: ${retry.map(c => c.login + ' (' + c.failedMonths.join(',') + ')').join(', ')}`);
     for (const c of retry) {
       const still = [];
-      for (const m of c.failedMonths) {
-        await sleep(1500);
-        const got = await fetchMonth(c.login, login, m, c.logHost, 3000);
-        if (got) mergeAnalysis(c, analyze(got, await seven(c), sevenGlobal, twitchAgg, sevenAgg), true);
-        else still.push(m);
-      }
+      for (const m of c.failedMonths) { await sleep(1000); if (!(await scanMonth(c, m, login, ctx, 3000))) still.push(m); }
       c.failedMonths = still;
     }
   }
@@ -923,7 +999,8 @@ async function scanChatLogs(list, login) {
     if (c.failedMonths?.length) log(`⚠ ${c.login}: месяцы ${c.failedMonths.join(',')} так и не загрузились — сообщения за них не посчитаны`);
     if (c.listFailed) log(`⚠ ${c.login}: логгеры не ответили — канал не проверен`);
   }
-  return { twitch: Object.values(twitchAgg), seventv: Object.values(sevenAgg) };
+  log(`🌐 запросов к логгерам: ${netStats.logs}, месяцев взято из сохранённых: ${netStats.cached}`);
+  return { twitch: Object.values(ctx.agg.twitch), seventv: Object.values(ctx.agg.seventv) };
 }
 
 async function retryFailedLogs() {
@@ -931,29 +1008,21 @@ async function retryFailedLogs() {
   const fails = s.channels.filter(c => c.listFailed || c.failedMonths?.length);
   if (!fails.length) return;
   for (const k in hostHealth) delete hostHealth[k];          // даём логгерам ещё шанс
+  for (const k in hostSlots) Object.assign(hostSlots[k], { limit: 2, fails: 0, coolUntil: 0 });
   begin(); log(`↻ повторяю загрузку логов: ${fails.map(c => c.login).join(', ')}`);
-  const agg = { twitch: Object.fromEntries(s.emotes.twitch.map(e => [e.id, { ...e }])), seventv: Object.fromEntries(s.emotes.seventv.map(e => [e.id, { ...e }])) };
-  const sevenGlobal = await get7tvSet('global');
-  const seven = async c => c.id ? await get7tvSet(c.id) : new Map();
+  const ctx = await scanContext({ twitch: Object.fromEntries(s.emotes.twitch.map(e => [e.id, { ...e }])), seventv: Object.fromEntries(s.emotes.seventv.map(e => [e.id, { ...e }])) });
   prog.add(fails.length);
   for (const c of fails) {
-    if (c.listFailed) {                                         // канал не был проверен — загружаем целиком
-      const logs = await fetchUserLogs(c.login, s.me.login, 4);
-      const a = logs.msgs.length ? analyze(logs.msgs, await seven(c), sevenGlobal, agg.twitch, agg.seventv) : { count: 0, sawMod: false };
-      Object.assign(c, { months: logs.months, allMonths: logs.allMonths, logHost: logs.host, failedMonths: logs.failed, listFailed: !!logs.listFailed, scanned: true });
-      mergeAnalysis(c, a, false);
-    } else {                                                    // догружаем только пропущенные месяцы
+    if (c.listFailed) await scanChannel(c, s.me.login, ctx, 4);              // канал не был проверен — целиком
+    else {                                                                    // только пропущенные месяцы
       const still = [];
-      for (const m of c.failedMonths) {
-        const got = await fetchMonth(c.login, s.me.login, m, c.logHost, 2000);
-        if (got) mergeAnalysis(c, analyze(got, await seven(c), sevenGlobal, agg.twitch, agg.seventv), true); else still.push(m);
-      }
+      for (const m of c.failedMonths) if (!(await scanMonth(c, m, s.me.login, ctx, 2000))) still.push(m);
       c.failedMonths = still;
     }
     log(c.listFailed || c.failedMonths?.length ? `⚠ ${c.login}: снова не загрузилось` : `💬 ${c.login}: ${fmt(c.messages || 0)} сообщ.`);
     prog.tick();
   }
-  s.emotes = { twitch: Object.values(agg.twitch), seventv: Object.values(agg.seventv) };
+  s.emotes = { twitch: Object.values(ctx.agg.twitch), seventv: Object.values(ctx.agg.seventv) };
   for (const ch of s.mods || []) {                              // дата модератора по значку могла не найтись без логов
     const c = s.channels.find(x => x.login === ch.login);
     if (c && fails.includes(c) && !ch.badgeSince && c.logHost) { try { await modSinceFor(ch, c, s.me); } catch {} }
@@ -1203,6 +1272,7 @@ async function handleGdpr(files) {
   $('#gdprStatus').textContent = `✓ ${fmtH(Object.values(acc).reduce((a, b) => a + b, 0) / 60)} ч просмотра за ${YEAR}, каналов: ${Object.keys(acc).length}`;
   if (state) render();
 }
+$('#clearCache').addEventListener('click', async () => { await idb.clear(); $('#cacheStatus').textContent = '✓ сохранённые данные удалены'; });
 $('#gdpr').addEventListener('change', e => handleGdpr([...e.target.files]).catch(err => $('#gdprStatus').textContent = 'Ошибка: ' + err.message));
 
 // ---------- рендер ----------
@@ -1794,6 +1864,7 @@ function debugReport() {
     subs: (k => ({ gifted: k.gifted, giftedSrc: k.giftedSrc, giftedPerChannel: k.perCh.map(c => [c.login, c.giftsGiven]), received: k.received.length,
                    receivedTwitch: (s.giftSubs || []).length, receivedLogs: k.received.filter(r => r.src === 'logs').length }))(subsInfo(s)),
     clips: { mine: s.clips?.mine?.length || 0, mineTotal: s.clips?.mineTotal ?? null },
+    net: { logRequests: netStats.logs, fromCache: netStats.cached, hosts: Object.fromEntries(Object.entries(hostSlots).map(([h, v]) => [h, { limit: v.limit, fails: v.fails }])) },
     expired: s.expired && { status: s.expired.status, error: s.expired.error, total: s.expired.total, inYear: s.expired.items.length, bytesMB: Math.round(expiredBytes / 1048576),
       statuses: s.expired.items.reduce((a, x) => (a[x.status || 'queued'] = (a[x.status || 'queued'] || 0) + 1, a), {}),
       items: s.expired.items.slice(0, 40).map(x => ({ channel: x.channelLogin, start: x.start, end: x.end, months: x.months, status: x.status, days: x.checkedDays, mass: x.gift?.mass, giftMonths: x.gift?.months })) },
@@ -1817,7 +1888,7 @@ const asciiJs = t => t.replace(/[^\x20-\x7e]/g, c => '\\u' + c.charCodeAt(0).toS
 const FRAME_JS = `const id='recap26-frame';document.getElementById(id)?.remove();const f=document.createElement('iframe');f.id=id;` +
   `f.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:2147483647;background:#0b0418';f.srcdoc=h;document.body.appendChild(f)`;
 const NOT_TWITCH_JS = `if(!/(^|\\.)twitch\\.tv$/.test(location.hostname)){alert('${asciiJs('Открой twitch.tv и запусти Recap 2026 там')}');return}`;
-const embedHtml = () => (HOST_URL ? PAGE_HTML.replace('<head>', `<head><meta name="recap-host" content="${esc(HOST_URL)}">`) : PAGE_HTML).replace(/\n[ \t]+/g, '\n');
+const embedHtml = () => (HOST_URL ? PAGE_HTML.replace('<head>', `<head><meta name="recap-host" content="${esc(HOST_URL)}">`) : PAGE_HTML).replace(/\n[ \t]+/g, '\n').replace(/^\/\/ .*\n/gm, '');   // без отступов и строк-комментариев
 function overlayCode() { return `(()=>{const h=${JSON.stringify(embedHtml())};${FRAME_JS}})()`; }
 async function deflateB64(text) {
   const buf = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
