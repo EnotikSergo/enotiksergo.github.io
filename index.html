@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мой Recap 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{
+    --bg:#0b0418; --violet:#9147ff; --violet-2:#bf94ff; --pink:#ff4fd8; --ink:#f4efff;
+    --muted:#c7b8e8; --card:rgba(24,10,48,.62); --line:rgba(191,148,255,.22); --ok:#5ee6a8; --warn:#ffcf6e;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  body{margin:0;color:var(--ink);font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;min-height:100vh;overflow-x:hidden}
+  .space{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+    background:
+      radial-gradient(ellipse 60% 45% at 50% 45%, rgba(255,79,216,.35), transparent 70%),
+      radial-gradient(ellipse 80% 70% at 50% 50%, rgba(145,71,255,.55), transparent 75%),
+      radial-gradient(ellipse at 50% 50%, #2a0b5e 0%, #12052b 55%, #07020f 100%);}
+  .rays{position:absolute;left:50%;top:45%;width:260vmax;height:260vmax;transform:translate(-50%,-50%);
+    background:repeating-conic-gradient(from 0deg, rgba(255,255,255,0) 0deg 3.2deg, rgba(220,200,255,.10) 3.4deg 3.6deg, rgba(255,255,255,0) 3.8deg 7deg);
+    -webkit-mask:radial-gradient(circle, transparent 4%, #000 30%, transparent 62%);
+            mask:radial-gradient(circle, transparent 4%, #000 30%, transparent 62%);
+    animation:spin 160s linear infinite;}
+  .stars{position:absolute;inset:0;background-image:
+      radial-gradient(1.5px 1.5px at 12% 22%, #fff8, transparent),radial-gradient(1px 1px at 72% 12%, #fff9, transparent),
+      radial-gradient(1.2px 1.2px at 32% 82%, #fff7, transparent),radial-gradient(1px 1px at 88% 62%, #fffa, transparent),
+      radial-gradient(1.4px 1.4px at 52% 38%, #fff6, transparent),radial-gradient(1px 1px at 8% 66%, #fff8, transparent),
+      radial-gradient(1px 1px at 62% 92%, #fff7, transparent),radial-gradient(1.3px 1.3px at 92% 28%, #fff9, transparent);
+    background-size:420px 420px;opacity:.8}
+  @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+  body.reduced .rays{animation:none}
+  @media (prefers-reduced-motion: reduce){.rays{animation:none}}
+
+  header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:16px 24px;background:linear-gradient(#0b0418cc,#0b041800)}
+  .logo{font-weight:900;font-size:22px;letter-spacing:-.5px;color:#fff;text-shadow:0 2px 0 #5b21b6}
+  .chip{background:var(--violet);color:#fff;border-radius:999px;padding:7px 16px;font-size:14px;font-weight:600}
+  .grow{flex:1}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);background:#ffffff14;border:1px solid var(--line);border-radius:10px;padding:6px 10px;cursor:pointer;user-select:none}
+  .toggle input{accent-color:var(--violet)}
+  .closeX{display:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:#ffffff1a;color:#fff;font-size:22px;line-height:1;cursor:pointer}
+  body.on-twitch .closeX{display:block}
+
+  main{position:relative;z-index:1;max-width:1060px;margin:0 auto;padding:10px 20px 80px}
+  .hero{text-align:center;padding:36px 0 10px}
+  .hero h1{font-size:clamp(44px,8vw,88px);line-height:1;margin:0 0 18px;font-weight:600;letter-spacing:-2px}
+  .hero p{max-width:740px;margin:0 auto;color:#efe7ff;font-size:clamp(16px,2.1vw,21px);line-height:1.45}
+
+  .form{margin:28px auto 0;max-width:780px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;backdrop-filter:blur(10px);text-align:left}
+  .form label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px;font-weight:600}
+  .form input[type=text],.form textarea{width:100%;background:#0d0520cc;border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:15px;font-family:inherit;outline:none}
+  .form textarea{min-height:64px;resize:vertical}
+  .form input:focus,.form textarea:focus{border-color:var(--violet-2)}
+  .hint{font-size:12.5px;color:#a998cf;margin-top:6px;line-height:1.5}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .btn{appearance:none;border:0;border-radius:999px;padding:13px 30px;font-size:17px;font-weight:600;cursor:pointer;background:#fff;color:#0e0e10;transition:transform .15s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn.ghost{background:#ffffff1a;color:#fff;border:1px solid var(--line);font-size:14px;padding:9px 18px}
+  .btn.small{font-size:12.5px;padding:6px 12px}
+  .btn:disabled{opacity:.5;cursor:default;transform:none}
+  details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+  summary{cursor:pointer;color:var(--violet-2);font-weight:600;font-size:14px}
+  .cta{margin-top:18px;border:1px solid #bf94ff66;background:linear-gradient(135deg,#6d28d955,#0d0520aa);border-radius:18px;padding:16px 18px}
+  .cta h3{margin:0 0 6px;font-size:17px}
+  .cta ol{margin:8px 0 12px 18px;padding:0;color:#e6dcff;font-size:14px;line-height:1.6}
+  .cta code{background:#0d0520;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12.5px}
+  .ok{color:var(--ok)} .warnc{color:var(--warn)}
+  .ways{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  @media (max-width:720px){.ways{grid-template-columns:1fr}}
+  .way{background:#0d0520aa;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .way ol{margin:6px 0 12px 18px}
+  .btn.bm{display:inline-block;text-decoration:none;background:linear-gradient(90deg,#9147ff,#ff4fd8);color:#fff;cursor:grab;font-size:15px;padding:10px 22px;box-shadow:0 6px 20px #9147ff55}
+  .btn.bm:active{cursor:grabbing}
+  .codebox textarea{width:100%;height:130px;margin-top:8px;background:#0d0520;border:1px solid var(--line);border-radius:10px;color:#cdbdf5;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:10px;resize:vertical;word-break:break-all}
+
+  .progress{margin:22px auto 0;max-width:780px;display:none}
+  .bar{height:8px;border-radius:9px;background:#ffffff1a;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--pink));transition:width .25s}
+  .log{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#b9a8e0;margin-top:8px;max-height:150px;overflow:auto;white-space:pre-wrap;text-align:left}
+
+  .tabs{display:none;justify-content:center;gap:18px;margin:44px 0 10px;flex-wrap:wrap}
+  .tab{width:220px;height:150px;border-radius:14px;background:#1a0a35aa;border:1px solid var(--line);position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:58px;overflow:hidden;transition:transform .2s}
+  .tab:hover{transform:translateY(-3px)}
+  .tab .ico{filter:drop-shadow(0 8px 24px #bf94ffaa);opacity:.75;margin-bottom:28px}
+  .tab .lbl{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#ffffff33;color:#2a1a44;padding:8px 20px;border-radius:999px;font-size:20px;font-weight:600;white-space:nowrap;backdrop-filter:blur(6px)}
+  .tab.active{background:radial-gradient(circle at 50% 45%, #b04bff, #3b0d7a 70%)}
+  .tab.active .ico{opacity:1}
+  .tab.active .lbl{background:#fff;color:#0e0e10}
+  .tabwrap{display:flex;flex-direction:column;align-items:center;padding-bottom:20px}
+
+  .panel{display:none}
+  .panel.active{display:block}
+  .slide{margin:28px auto;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:30px 32px;backdrop-filter:blur(12px);position:relative;overflow:hidden;opacity:0;transform:translateY(18px);transition:opacity .6s, transform .6s}
+  .slide.show{opacity:1;transform:none}
+  body.reduced .slide{transition:none}
+  .slide .tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--violet-2);background:#bf94ff1f;border-radius:999px;padding:5px 12px;margin-bottom:14px}
+  .slide h2{font-size:clamp(26px,4vw,40px);margin:0 0 8px;letter-spacing:-.8px;font-weight:650}
+  .slide .sub{color:var(--muted);margin:0 0 20px;font-size:15.5px;line-height:1.5}
+  .big{font-size:clamp(56px,11vw,120px);font-weight:800;letter-spacing:-3px;line-height:1;background:linear-gradient(90deg,#fff,#e2c9ff 40%,#ff9cf0);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .bigunit{font-size:22px;color:var(--muted);margin-top:8px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+  .kpi{background:#0d0520aa;border:1px solid var(--line);border-radius:16px;padding:16px}
+  .kpi b{display:block;font-size:30px;font-weight:750;letter-spacing:-1px}
+  .kpi span{font-size:13px;color:var(--muted)}
+  .srcb{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:2px 7px;border-radius:6px;margin-left:6px;vertical-align:middle;background:#ffffff1a;color:#d9c9ff;white-space:nowrap}
+  .srcb.recap{background:#9147ff;color:#fff}
+  .srcb.logs{background:#29b6f633;color:#9fe0ff}
+  .srcb.gdpr{background:#5ee6a833;color:#a6f5d0}
+
+  .rank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  .rank li{display:grid;grid-template-columns:44px 56px 1fr auto auto;gap:14px;align-items:center;background:#0d0520aa;border:1px solid var(--line);border-radius:16px;padding:12px 16px}
+  /* фиксированные колонки — сообщения под сообщениями, часы под часами, стрик под стриком */
+  .rank li{grid-template-columns:44px 56px minmax(0,1fr) 185px 260px}
+  .rank.one li{grid-template-columns:44px 56px minmax(0,1fr) 260px}
+  .rank.three li{grid-template-columns:44px 56px minmax(0,1fr) 185px 150px 250px}
+  .stat > span{display:block;line-height:1.45}
+  .stat b .fire{font-size:.9em}
+  table.mod td small.dim{color:#8f7fb7;font-size:10.5px;max-width:260px;white-space:normal}
+  .rank .n{font-size:28px;font-weight:800;color:var(--violet-2);text-align:center}
+  .rank li:first-child{background:linear-gradient(90deg,#6d28d9aa,#0d0520aa);border-color:#bf94ff77}
+  .rank li:first-child .n{color:#fff}
+  .ava{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#2a1458;border:2px solid #bf94ff66}
+  .name{font-weight:650;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .name small{display:block;font-weight:400;color:var(--muted);font-size:12.5px}
+  .stat{text-align:right;min-width:120px}
+  .stat b{display:block;font-size:20px}
+  .stat span{font-size:12px;color:var(--muted)}
+
+  .emotes{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .cats{display:flex;gap:14px;flex-wrap:wrap}
+  .cat{width:120px;text-align:center;font-size:13px;color:var(--muted)}
+  .cat img{width:120px;height:160px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block;margin-bottom:6px;background:#2a1458}
+  @media (max-width:760px){.emotes{grid-template-columns:1fr}.rank li{grid-template-columns:30px 44px 1fr auto}.rank li .stat:last-child{grid-column:3/5;text-align:left}.rank.one li{grid-template-columns:30px 44px minmax(0,1fr) auto}.rank.one li .stat:last-child{grid-column:auto;text-align:right}.rank.three li{grid-template-columns:30px 44px 1fr}.rank.three li .stat,.rank.three li .stat:last-child{grid-column:3/4;text-align:left}.ava{width:44px;height:44px}}
+  .ecol h3{margin:0 0 12px;font-size:18px;display:flex;align-items:center;gap:8px}
+  .badge7{background:#29b6f6;color:#001;font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px}
+  .badgeT{background:var(--violet);color:#fff;font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px}
+  .erow{display:grid;grid-template-columns:28px 56px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:#0d0520aa;border:1px solid var(--line);margin-bottom:8px}
+  .erow img{width:48px;height:48px;object-fit:contain}
+  .erow .n{font-weight:800;color:var(--violet-2);text-align:center}
+  .erow .en{font-weight:650;overflow:hidden;text-overflow:ellipsis}
+  .erow .ec{font-weight:750}
+  .empty{color:var(--muted);font-size:14px;padding:12px;border:1px dashed var(--line);border-radius:12px}
+
+  .tblwrap{overflow-x:auto}
+  table.mod{width:100%;border-collapse:separate;border-spacing:0 8px;min-width:720px}
+  table.mod th{font-size:12px;color:var(--muted);text-align:right;font-weight:600;padding:0 10px}
+  table.mod th:first-child{text-align:left}
+  table.mod td{background:#0d0520aa;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px;text-align:right;vertical-align:middle}
+  table.mod td:first-child{border-left:1px solid var(--line);border-radius:14px 0 0 14px;text-align:left}
+  table.mod td:last-child{border-right:1px solid var(--line);border-radius:0 14px 14px 0}
+  table.mod td b{font-size:18px}
+  table.mod td small{display:block;color:var(--muted);font-size:11.5px;font-weight:400}
+  table.mod .who{display:flex;align-items:center;gap:12px}
+  table.mod .who img{width:42px;height:42px;border-radius:50%}
+  table.mod tfoot td{font-weight:800;font-size:18px}
+  .note{font-size:13px;color:#b9a8e0;line-height:1.55;background:#bf94ff12;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:14px}
+  .note b{color:#fff}
+  .src{font-size:12px;color:#8f7fb7;margin-top:14px;line-height:1.5}
+  a{color:var(--violet-2)}
+  footer{position:relative;z-index:1;text-align:center;color:#8f7fb7;font-size:12px;padding:30px 10px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="space"><div class="rays"></div><div class="stars"></div></div>
+
+<header>
+  <div class="logo">recap</div><div class="chip">Recap 2026 <span id="ver" style="opacity:.75;font-weight:500"></span></div>
+  <div class="grow"></div>
+  <label class="toggle"><input type="checkbox" id="reduced"> Меньше анимации</label>
+  <button class="closeX" id="closeX" title="Закрыть">×</button>
+</header>
+
+<main>
+  <section class="hero">
+    <h1 id="heroTitle">Мой 2026 на Twitch</h1>
+    <p id="heroText">Часы просмотра, сообщения, смайлы и модерация за год. Всё собирается автоматически.</p>
+
+    <div class="form" id="form">
+      <div id="publicBlock">
+        <label for="login">Ник на Twitch</label>
+        <input type="text" id="login" placeholder="например, my_nickname" autocomplete="off" spellcheck="false">
+        <div class="hint">Каналы найдутся сами: где ты модератор, VIP или саб (roles.tv) и где есть твои сообщения в логах.
+          Без входа в Twitch доступны сообщения, смайлы и список каналов модерации. Часы просмотра и действия модератора приходят только из твоего аккаунта, для них нужен режим Twitch ниже.</div>
+        <div class="row" style="margin-top:18px;justify-content:center">
+          <button class="btn" id="go">Собрать мой 2026</button>
+        </div>
+      </div>
+
+      <div id="twitchBlock" style="display:none">
+        <div class="row" style="justify-content:space-between">
+          <div id="twitchWho" class="hint" style="font-size:14px;margin:0">Режим Twitch: читаю данные аккаунта…</div>
+          <button class="btn ghost" id="regoTwitch">Собрать заново</button>
+        </div>
+      </div>
+
+      <div class="cta" id="cta">
+        <h3>⚡ Полный режим: часы просмотра и модерация автоматически</h3>
+        <div class="hint" style="margin:0;color:#e6dcff">Встроенный код открывает эту же страницу поверх twitch.tv. Там она берёт данные прямо из твоего аккаунта, тем же способом, что и официальный Recap:
+          часы по каналам и всего, сообщения, топ смайлов, все каналы, где ты модератор, и сколько на каждом из них удалено сообщений, выдано мутов и банов.
+          Запускать его нужно именно на twitch.tv: только там браузер даёт доступ к твоему входу в аккаунт.</div>
+        <div class="ways">
+          <div class="way">
+            <b>Способ 1 — закладка, без консоли</b>
+            <ol>
+              <li>Перетащи кнопку ниже на панель закладок (если панели не видно — <code>Ctrl+Shift+B</code>).</li>
+              <li>Открой <a href="https://www.twitch.tv" target="_blank" rel="noopener">twitch.tv</a> в браузере, где выполнен вход в аккаунт.</li>
+              <li>Нажми закладку — Recap откроется поверх Twitch.</li>
+            </ol>
+            <a class="btn bm" id="bmLink" href="#" title="Перетащи на панель закладок">⭐ Recap 2026</a>
+          </div>
+          <div class="way">
+            <b>Способ 2 — консоль</b>
+            <ol>
+              <li>На twitch.tv нажми <code>F12</code> → вкладка <b>Console</b>. Chrome один раз попросит напечатать <code>allow pasting</code>.</li>
+              <li>Вставь код и нажми <code>Enter</code>.</li>
+            </ol>
+            <button class="btn ghost" id="copySnippet">📋 Скопировать код</button>
+          </div>
+        </div>
+        <details class="codebox">
+          <summary>Показать встроенный код <span class="hint" id="codeSize"></span></summary>
+          <textarea id="snippetBox" readonly spellcheck="false"></textarea>
+        </details>
+        <div class="row" style="margin-top:10px">
+          <button class="btn ghost small" id="dlUserscript">⬇ Userscript для Tampermonkey (постоянная кнопка на twitch.tv)</button>
+          <span class="hint" id="copyStatus" style="margin:0"></span>
+        </div>
+        <div class="hint">Код только читает данные. Токен входа берётся из твоего браузера и уходит только на gql.twitch.tv, третьим сайтам он не передаётся.
+          В логгеры, 7TV и roles.tv отправляется только ник и названия каналов.</div>
+      </div>
+
+      <details>
+        <summary>Дополнительно: свои каналы и выгрузка данных Twitch</summary>
+        <label for="channels">Дополнительные каналы (необязательно)</label>
+        <textarea id="channels" placeholder="streamer1, streamer2" spellcheck="false"></textarea>
+        <div class="hint" style="margin-top:12px">Выгрузка данных Twitch (<a href="https://www.twitch.tv/p/legal/privacy-choices/#user-privacy-requests" target="_blank" rel="noopener">запрос данных</a>) даёт часы просмотра по <i>всем</i> каналам, а не только по топу Recap.
+          Перетащи сюда .zip или CSV, страница посчитает события <i>minute-watched</i> за 2026 год. Файл не покидает браузер.</div>
+        <div class="row" style="margin-top:8px">
+          <input type="file" id="gdpr" accept=".zip,.csv,.json" multiple style="color:var(--muted)">
+          <span class="hint" id="gdprStatus"></span>
+        </div>
+      </details>
+    </div>
+
+    <div class="progress" id="progress">
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+
+  <div class="tabwrap">
+    <div class="tabs" id="tabs">
+      <div class="tab active" data-tab="viewer"><span class="ico">🕶️</span><span class="lbl">Зритель</span></div>
+      <div class="tab" data-tab="mod"><span class="ico">🛡️</span><span class="lbl">Модерация</span></div>
+    </div>
+  </div>
+
+  <section class="panel active" id="panel-viewer"></section>
+  <section class="panel" id="panel-mod"></section>
+</main>
+
+<footer>Неофициальная страница, не связана с Twitch. Источники: официальный Recap 2026 и данные модерации твоего аккаунта (gql.twitch.tv, только в режиме Twitch),
+  логи чата bestlogs.lurkology.com и logs.ivr.fi, роли roles.tv, api.ivr.fi, 7tv.io.</footer>
+
+<script>
+'use strict';
+// исходник страницы для встроенного кода (без самого кода и результатов, чтобы не раздувался при «Сохранить как»)
+const PAGE_HTML = (() => {
+  const c = document.documentElement.cloneNode(true);
+  c.querySelector('#bmLink')?.setAttribute('href', '#');
+  for (const sel of ['#snippetBox', '#codeSize', '#panel-viewer', '#panel-mod', '#log']) { const e = c.querySelector(sel); if (e) e.textContent = ''; }
+  return '<!DOCTYPE html>\n' + c.outerHTML;
+})();
+const YEAR = 2026;
+const APP_VERSION = '1.7';                                  // видна в шапке и в названии закладки
+const Y_START = new Date(Date.UTC(YEAR, 0, 1)).toISOString();
+const Y_END = new Date(Math.min(Date.now(), Date.UTC(YEAR + 1, 0, 1))).toISOString();
+const ON_TWITCH = self.origin === 'https://www.twitch.tv';
+const LOG_HOSTS = ['https://bestlogs.lurkology.com', 'https://logs.ivr.fi'];
+const CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko';      // публичный client-id веб-сайта Twitch
+const MAX_LOG_CHANNELS = 150;                             // сколько каналов проверять в логах
+const MODLOG_PAGES_AUTO = 40;                             // страниц журнала модерации (по 100 записей) на канал автоматически
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Math.round(n).toLocaleString('ru-RU');
+const fmtH = n => (n >= 100 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('ru-RU');
+const plural = (n, a, b, c) => { n = Math.abs(Math.round(n)) % 100; const d = n % 10; return n > 10 && n < 20 ? c : d > 1 && d < 5 ? b : d === 1 ? a : c; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const isNum = v => typeof v === 'number' && isFinite(v);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('recap26:' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('recap26:' + k, JSON.stringify(v)); } catch {} }
+};
+let state = null;
+let watch = store.get('watch', {});          // {канал: минуты} из выгрузки данных Twitch
+let gdprChannels = store.get('gdprChannels', []);
+
+// ---------- UI-хелперы ----------
+const logEl = $('#log');
+function log(msg) { logEl.textContent += msg + '\n'; logEl.scrollTop = logEl.scrollHeight; }
+const prog = { total: 1, done: 0, add(n = 1) { this.total += n; this.paint(); }, tick(n = 1) { this.done += n; this.paint(); },
+  paint() { $('#barFill').style.width = Math.min(100, 3 + 97 * this.done / Math.max(1, this.total)) + '%'; } };
+function begin() { $('#progress').style.display = 'block'; logEl.textContent = ''; prog.total = 1; prog.done = 0; prog.paint(); log(`Recap ${YEAR} · версия ${APP_VERSION}`); }
+$('#reduced').addEventListener('change', e => document.body.classList.toggle('reduced', e.target.checked));
+$('#closeX').addEventListener('click', () => { try { parent.document.getElementById('recap26-frame')?.remove(); } catch {} });
+
+// ---------- сеть ----------
+// не больше 4 одновременных запросов к одному сервису, чтобы не упираться в их лимиты
+const hostSlots = {};
+async function withHostSlot(host, fn) {
+  const s = hostSlots[host] ||= { active: 0, queue: [] };
+  while (s.active >= 4) await new Promise(r => s.queue.push(r));
+  s.active++;
+  try { return await fn(); } finally { s.active--; s.queue.shift()?.(); }
+}
+async function getJSON(url, { timeout = 60000, ok404 = false } = {}) {
+  return withHostSlot(new URL(url).origin, async () => {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), timeout);
+    try {
+      const r = await fetch(url, { signal: ctl.signal });
+      if (r.status === 404 && ok404) return null;
+      if (!r.ok) throw new Error(r.status + ' ' + url.replace(/^https:\/\//, '').slice(0, 60));
+      return await r.json();
+    } finally { clearTimeout(t); }
+  });
+}
+async function pool(items, n, fn) {
+  const out = new Array(items.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) { const k = i++; try { out[k] = await fn(items[k], k); } catch (e) { out[k] = undefined; log('⚠ ' + e.message); } }
+  }));
+  return out;
+}
+async function ivrUsers(logins) {
+  const res = {};
+  for (let i = 0; i < logins.length; i += 25) {
+    const chunk = logins.slice(i, i + 25);
+    try { for (const u of await getJSON('https://api.ivr.fi/v2/twitch/user?login=' + chunk.map(encodeURIComponent).join(',')) || []) res[u.login.toLowerCase()] = u; }
+    catch (e) { log('⚠ api.ivr.fi: ' + e.message); }
+  }
+  return res;
+}
+
+// ---------- Twitch GQL (только в режиме Twitch, сессия пользователя) ----------
+const Q = {
+  ME: 'query Me { currentUser { id login displayName profileImageURL(width: 300) } }',
+  RECAP: 'query Recap($id: ID!) { annualRecap(channelID: $id, options: {year: YEAR_2026}) { error viewerRecap { ... on ViewerRecap2026 { totalHoursWatched distinctDaysWatched totalChatsSent totalSubsGifted topCategoriesWatched { category { id displayName avatarURL(width: 144, height: 192) } } topViewedChannels { totalHoursWatched totalChatsSent totalChannelPointsEarned channel { id displayName owner { id login displayName profileImageURL(width: 150) } } } topEmotes { emote { id text } timesUsed } } } } }',
+  RECAP_MIN: 'query RecapMin($id: ID!) { annualRecap(channelID: $id, options: {year: YEAR_2026}) { error viewerRecap { ... on ViewerRecap2026 { totalHoursWatched distinctDaysWatched totalChatsSent topViewedChannels { channel { id displayName owner { id login profileImageURL(width: 150) } } } topEmotes { emote { id text } timesUsed } } } } }',
+  MODCH: 'query ModCh($cursor: Cursor) { moderatedChannels(first: 100, after: $cursor) { edges { cursor node { id login displayName profileImageURL(width: 70) } } pageInfo { hasNextPage } } }',
+  FOLLOWS: 'query Follows($cursor: Cursor) { currentUser { id follows(first: 100, after: $cursor, order: DESC) { edges { cursor node { id login displayName profileImageURL(width: 70) } } pageInfo { hasNextPage } } } }',
+  MODSUM: 'query ModSum($input: ModActionStreamSummaryCountByTypeInput!) { modActionStreamSummaryCountByType(input: $input) { streamSummariesConnection { edges { cursor node { __typename ... on ModeratorModActionStreamSummary { moderator { id login } totalBanActions totalTimeoutActions totalWarnActions totalDeleteMessageActions } } } pageInfo { hasNextPage endCursor } } } }',
+  MODLOG: 'query ModLog($id: ID!, $cursor: Cursor, $start: Time, $end: Time) { channel(id: $id) { id moderationActionLogs(first: 100, after: $cursor, timeRangeStartAt: $start, timeRangeEndAt: $end) { __typename ... on ModerationActionLogsError { code } ... on ModerationActionLogsConnection { edges { cursor node { id createdAt icon filterCategoryID user { __typename ... on User { id login } } title { localizedStringFragments { token { __typename ... on User { id login } ... on ModActionsLocalizedTextToken { text } } } } content { localizedStringFragments { token { __typename ... on User { id login } ... on ModActionsLocalizedTextToken { text } } } } } } pageInfo { hasNextPage } } } } }'
+};
+function cookie(n) { const m = document.cookie.match(new RegExp('(?:^|; )' + n.replace(/[-]/g, '\\-') + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : null; }
+const AUTH = ON_TWITCH ? cookie('auth-token') : null;
+let INTEGRITY = null;
+const errText = errors => (errors || []).map(e => e.message).filter(Boolean).join('; ');
+async function getIntegrity() {
+  try {
+    const f = parent !== self ? parent.fetch.bind(parent) : fetch;
+    const r = await f('https://gql.twitch.tv/integrity', { method: 'POST', headers: { 'Client-Id': CLIENT_ID, Authorization: 'OAuth ' + AUTH, 'X-Device-Id': cookie('unique_id') || '' } });
+    return (await r.json()).token || null;
+  } catch { return null; }
+}
+async function gql(query, variables = {}, attempt = 0) {
+  const headers = { 'Client-Id': CLIENT_ID, 'Content-Type': 'text/plain;charset=UTF-8', Authorization: 'OAuth ' + AUTH };
+  const dev = cookie('unique_id'); if (dev) headers['X-Device-Id'] = dev;
+  if (INTEGRITY) headers['Client-Integrity'] = INTEGRITY;
+  let r;
+  try { r = await fetch('https://gql.twitch.tv/gql', { method: 'POST', headers, body: JSON.stringify({ query, variables }) }); }
+  catch (e) { if (attempt < 3) { await sleep(1000 * (attempt + 1)); return gql(query, variables, attempt + 1); } throw e; }
+  if ((r.status === 429 || r.status >= 500) && attempt < 4) { await sleep(1500 * (attempt + 1)); return gql(query, variables, attempt + 1); }
+  const d = await r.json().catch(() => ({}));
+  const errors = d.errors || (d.error ? [{ message: d.message || d.error }] : []);
+  if (!INTEGRITY && attempt < 1 && errors.some(e => /integrity/i.test(e.message || ''))) {
+    INTEGRITY = await getIntegrity();
+    if (INTEGRITY) return gql(query, variables, attempt + 1);
+  }
+  return { data: d.data, errors };
+}
+async function gqlPages(query, vars, pick, maxPages) {
+  const items = []; let cursor = null;
+  for (let i = 0; i < maxPages; i++) {
+    const { data, errors } = await gql(query, { ...vars, cursor });
+    const conn = pick(data);
+    if (!conn) { if (!items.length) throw new Error(errText(errors) || 'нет данных'); break; }
+    items.push(...(conn.edges || []));
+    if (!conn.pageInfo?.hasNextPage) break;
+    cursor = conn.edges?.at(-1)?.cursor; if (!cursor) break;
+  }
+  return items;
+}
+async function fetchRecap(id) {
+  let r = await gql(Q.RECAP, { id }), ar = r.data?.annualRecap;
+  if (!ar?.viewerRecap) { const r2 = await gql(Q.RECAP_MIN, { id }); if (r2.data?.annualRecap) { ar = r2.data.annualRecap; r = r2; } }
+  if (!ar) return { error: errText(r.errors) || 'нет данных' };
+  const v = ar.viewerRecap;
+  if (!v || v.totalHoursWatched === undefined) return { error: ar.error || 'Recap 2026 для аккаунта пуст' };
+  return {
+    totalHours: v.totalHoursWatched ?? null, days: v.distinctDaysWatched ?? null, chats: v.totalChatsSent ?? null, subsGifted: v.totalSubsGifted ?? null,
+    top: (v.topViewedChannels || []).filter(t => t?.channel).map(t => ({
+      login: (t.channel.owner?.login || '').toLowerCase(), id: t.channel.owner?.id || t.channel.id,
+      displayName: t.channel.displayName || t.channel.owner?.displayName, avatar: t.channel.owner?.profileImageURL,
+      hours: t.totalHoursWatched ?? null, chats: t.totalChatsSent ?? null, points: t.totalChannelPointsEarned ?? null })),
+    emotes: (v.topEmotes || []).filter(e => e?.emote).map(e => ({ id: e.emote.id, name: e.emote.text, count: e.timesUsed })),
+    categories: (v.topCategoriesWatched || []).map(c => c?.category).filter(Boolean).map(c => ({ name: c.displayName, img: c.avatarURL }))
+  };
+}
+
+// ---------- статистика модератора ----------
+const ACTS = ['bans', 'timeouts', 'warns', 'deleted'];
+function monthWindows() {               // месяцы года, от новых к старым
+  const w = [];
+  for (let m = 0; m < 12; m++) {
+    const st = new Date(Date.UTC(YEAR, m, 1)).toISOString(); if (st >= Y_END) break;
+    w.push([st, new Date(Math.min(Date.UTC(YEAR, m + 1, 1), Date.parse(Y_END))).toISOString()]);
+  }
+  return w.reverse();
+}
+// 1) сводка Twitch по модераторам канала за период («Активность модераторов» в сводке модерации).
+//    Строк на одного модератора может быть несколько (по стримам) — суммируем все.
+async function modSummaryRange(channelId, meId, start, end, dbg) {
+  const out = { rows: 0, listed: false, truncated: false, bans: 0, timeouts: 0, warns: 0, deleted: 0 }, types = {};
+  let after = null;
+  for (let page = 0; ; page++) {
+    if (page >= 100) { out.truncated = true; break; }
+    const input = { summaryType: 'MODERATOR', channelID: channelId, timeRange: { startTime: start, endTime: end }, first: 40 };
+    if (after) input.after = after;
+    const { data, errors } = await gql(Q.MODSUM, { input });
+    const conn = data?.modActionStreamSummaryCountByType?.streamSummariesConnection;
+    if (!conn) { const error = errText(errors) || 'нет данных'; dbg.push({ range: start.slice(0, 7) + '…' + end.slice(0, 7), error }); return { error }; }
+    for (const e of conn.edges || []) {
+      const n = e?.node; if (!n) continue;
+      types[n.__typename || '?'] = (types[n.__typename || '?'] || 0) + 1;
+      if (!n.moderator) continue;
+      out.rows++;
+      if (n.moderator.id === meId) {
+        out.listed = true;
+        out.bans += n.totalBanActions || 0; out.timeouts += n.totalTimeoutActions || 0;
+        out.warns += n.totalWarnActions || 0; out.deleted += n.totalDeleteMessageActions || 0;
+      }
+    }
+    if (!conn.pageInfo?.hasNextPage) break;
+    after = conn.pageInfo.endCursor || conn.edges?.at(-1)?.cursor; if (!after) break;
+  }
+  dbg.push({ range: start.slice(0, 7) + '…' + end.slice(0, 7), rows: out.rows, listed: out.listed, types });
+  return out;
+}
+async function modSummary(channelId, meId) {
+  const dbg = [];
+  const whole = await modSummaryRange(channelId, meId, Y_START, Y_END, dbg);
+  if (!whole.error && whole.rows > 0) return { ...whole, dbg };
+  // за год целиком сводка пустая или не принимается — пробуем по месяцам
+  const acc = { rows: 0, listed: false, truncated: false, monthly: true, bans: 0, timeouts: 0, warns: 0, deleted: 0 };
+  let ok = 0, lastErr = whole.error || null;
+  for (const [st, en] of monthWindows()) {
+    const r = await modSummaryRange(channelId, meId, st, en, dbg);
+    if (r.error) { lastErr = r.error; continue; }
+    ok++; acc.rows += r.rows; acc.listed ||= r.listed; acc.truncated ||= r.truncated;
+    for (const k of ACTS) acc[k] += r[k];
+  }
+  return ok ? { ...acc, dbg } : { error: lastErr || 'нет данных', dbg };
+}
+// 2) журнал действий модераторов канала (как экран Twitch «Inspect Moderator»): кто, что и с кем сделал.
+//    Из него считаются разные пользователи с мутом/баном. Сначала весь год, если не выходит — по месяцам.
+async function logsPage(channelId, cursor, start, end) {
+  const { data, errors } = await gql(Q.MODLOG, { id: channelId, cursor, start, end });
+  const l = data?.channel?.moderationActionLogs;
+  if (!l) return { error: errText(errors) || 'нет доступа к журналу' };
+  if (l.__typename === 'ModerationActionLogsError') return { error: l.code || 'ошибка журнала' };
+  return { edges: l.edges || [], next: !!l.pageInfo?.hasNextPage };
+}
+const bump = (o, k) => { k = k || '?'; o[k] = (o[k] || 0) + 1; };
+function roleEvent(n, meId) {
+  if (!n || n.filterCategoryID !== 'MODS_AND_VIPS' || n.user?.id === meId) return null;
+  const fr = [...(n.title?.localizedStringFragments || []), ...(n.content?.localizedStringFragments || [])];
+  if (!fr.some(f => f.token?.__typename === 'User' && f.token.id === meId)) return null;
+  const text = fr.map(f => f.token?.text || '').join(' ').replace(/\s+/g, ' ').trim();
+  const vip = /vip/i.test(text) || n.icon === 'VIP', removed = /remov|unmod|unvip|revok|снят|удал|забра/i.test(text) || n.icon === 'PERMISSION_REMOVED';
+  return { at: n.createdAt, by: n.user?.login || null, text, icon: n.icon, kind: (vip ? 'vip' : 'mod') + (removed ? '-' : '+') };
+}
+// запись о назначении модератором рядом с датой первого значка (если Twitch её ещё хранит)
+async function findGrantEvent(ch, meId, atISO) {
+  const at = Date.parse(atISO), start = new Date(at - 3 * 864e5).toISOString(), end = new Date(at + 10 * 60e3).toISOString();
+  const found = []; let cursor = null;
+  for (let i = 0; i < 5; i++) {
+    const r = await logsPage(ch.id, cursor, start, end);
+    if (r.error) return { error: r.error };
+    for (const e of r.edges) { const ev = roleEvent(e?.node, meId); if (ev) found.push(ev); }
+    if (!r.next || !r.edges.length) break;
+    cursor = r.edges.at(-1).cursor;
+  }
+  return found.filter(f => f.kind === 'mod+').sort((a, b) => (a.at < b.at ? 1 : -1))[0] || null;
+}
+function consumeLogs(L, edges, meId, tU, bU) {
+  for (const e of edges) {
+    const n = e?.node; if (!n) continue;
+    L.total++;
+    if (n.createdAt) { if (!L.oldest || n.createdAt < L.oldest) L.oldest = n.createdAt; if (!L.newest || n.createdAt > L.newest) L.newest = n.createdAt; }
+    bump(L.dbg.userTypes, n.user ? n.user.__typename : 'null'); bump(L.dbg.cats, n.filterCategoryID); bump(L.dbg.icons, n.icon);
+    const rev = roleEvent(n, meId); if (rev && (L.roleEvents ||= []).length < 20) L.roleEvents.push(rev);
+    if (!n.user || n.user.id !== meId) continue;
+    L.mine++; bump(L.dbg.mineCats, n.filterCategoryID + '/' + n.icon);
+    const target = n.title?.localizedStringFragments?.find(f => f.token?.__typename === 'User' && f.token.id !== meId)?.token?.login;
+    switch (n.filterCategoryID) {
+      case 'MESSAGE_DELETIONS': L.deleted++; break;
+      case 'TIMEOUTS_AND_UNTIMEOUTS': if (n.icon !== 'CHECK' && n.icon !== 'UNLOCK') { L.timeouts++; if (target) tU.add(target); } break;
+      case 'BANS_AND_UNBANS': if (n.icon === 'BAN') { L.bans++; if (target) bU.add(target); } break;
+      case 'WARNINGS': L.warns++; break;
+    }
+  }
+}
+async function modLogsScan(ch, meId, maxPages) {
+  const L = ch.logs ||= { windows: null, wi: 0, cursor: null, pages: 0, total: 0, mine: 0, deleted: 0, timeouts: 0, bans: 0, warns: 0,
+    tUsers: [], bUsers: [], oldest: null, newest: null, complete: false, error: null,
+    dbg: { yearRange: null, windowErrors: [], userTypes: {}, cats: {}, icons: {}, mineCats: {} } };
+  const tU = new Set(L.tUsers), bU = new Set(L.bUsers);
+  let budget = maxPages;
+  try {
+    if (!L.windows) {
+      const r = await logsPage(ch.id, null, Y_START, Y_END); budget--;
+      if (!r.error && r.edges.length) {
+        L.windows = [[Y_START, Y_END]]; L.pages++; consumeLogs(L, r.edges, meId, tU, bU);
+        if (r.next) L.cursor = r.edges.at(-1).cursor; else L.wi = 1;
+      } else { L.dbg.yearRange = r.error || 'пусто'; L.windows = monthWindows(); }
+    }
+    while (L.wi < L.windows.length && budget-- > 0) {
+      const [st, en] = L.windows[L.wi];
+      const r = await logsPage(ch.id, L.cursor, st, en);
+      if (r.error) { L.dbg.windowErrors.push({ month: st.slice(0, 7), error: r.error }); L.wi++; L.cursor = null; continue; }
+      L.pages++; consumeLogs(L, r.edges, meId, tU, bU);
+      if (r.next && r.edges.length) L.cursor = r.edges.at(-1).cursor; else { L.wi++; L.cursor = null; }
+    }
+  } finally { L.tUsers = [...tU]; L.bUsers = [...bU]; }
+  L.complete = L.wi >= L.windows.length && !L.dbg.windowErrors.length;
+  L.error = L.pages ? null : (L.dbg.windowErrors[0]?.error || L.dbg.yearRange || 'журнал недоступен');
+  return L;
+}
+async function modStatsFor(ch, meId) {
+  try { ch.summary = await modSummary(ch.id, meId); } catch (e) { ch.summary = { error: e.message }; }
+  try { await modLogsScan(ch, meId, MODLOG_PAGES_AUTO); } catch (e) { (ch.logs ||= {}).error = e.message; }
+}
+
+// ---------- логи чата (rustlog API) ----------
+// «предохранитель»: логгер, который ни разу не ответил и упал 3 раза подряд, на время сбора пропускается
+const hostHealth = {};
+const hostDown = h => { const x = hostHealth[h]; return !!x && !x.ok && x.fails >= 3; };
+async function getJSONRetry(url, opts, tries = 3) {
+  const host = new URL(url).origin, hh = hostHealth[host] ||= { ok: false, fails: 0 };
+  if (hostDown(host)) throw new Error('логгер недоступен');
+  for (let i = 0; ; i++) {
+    try { const r = await getJSON(url, opts); hh.ok = true; hh.fails = 0; return r; }
+    catch (e) {
+      const status = +(String(e.message).match(/^(\d{3}) /) || [])[1];
+      if (i >= tries - 1 || (status >= 400 && status < 500 && status !== 429) || hostDown(host)) { if (!hh.ok) hh.fails++; throw e; }
+      await sleep(900 * (i + 1) + Math.random() * 500);
+    }
+  }
+}
+// один месяц логов: логгер перечислил его в /list, значит пустой ответ — сбой под нагрузкой; повторяем, потом другой логгер
+async function fetchMonth(channel, user, m, host, pause = 1200, year = YEAR) {
+  const path = `/channel/${channel}/user/${user}/${year}/${m}?json=1`;
+  for (const h of [host, host, ...LOG_HOSTS.filter(x => x !== host)]) {
+    try {
+      const d = await getJSONRetry(h + path, { ok404: true, timeout: 120000 }, 3);
+      if (d?.messages?.length) return d.messages;
+    } catch {}
+    await sleep(pause);
+  }
+  return null;
+}
+async function fetchUserLogs(channel, user, tries = 2) {
+  // логгеры пишут разные каналы: «нет логов» (404) от одного не значит, что их нет у другого.
+  // Поэтому если хоть один логгер не ответил, канал считается непроверенным и перепроверяется.
+  let errored = false;
+  for (const host of LOG_HOSTS) {
+    let list;
+    try { list = await getJSONRetry(`${host}/list?channel=${channel}&user=${user}`, { ok404: true }, tries); }
+    catch { errored = true; continue; }
+    if (!list) continue;                         // 404: у этого логгера нет логов пользователя в канале
+    const months = (list.availableLogs || []).filter(x => +x.year === YEAR).map(x => +x.month).sort((a, b) => a - b);
+    if (!months.length) continue;
+    const msgs = [], failed = [];
+    await pool(months, 2, async m => {
+      const got = await fetchMonth(channel, user, m, host);
+      if (got) for (const x of got) msgs.push(x); else failed.push(m);
+    });
+    const allMonths = (list.availableLogs || []).map(x => ({ y: +x.year, m: +x.month }));
+    return { host, months, allMonths, msgs, failed: failed.sort((a, b) => a - b) };
+  }
+  return { host: null, months: [], allMonths: [], msgs: [], failed: [], listFailed: errored };
+}
+const seventvCache = {};
+async function get7tvSet(twitchId) {
+  if (seventvCache[twitchId]) return seventvCache[twitchId];
+  const map = new Map();
+  try {
+    const d = await getJSON(twitchId === 'global' ? 'https://7tv.io/v3/emote-sets/global' : `https://7tv.io/v3/users/twitch/${twitchId}`, { ok404: true });
+    for (const e of (twitchId === 'global' ? d?.emotes : d?.emote_set?.emotes) || []) map.set(e.name, { id: e.id, name: e.name });
+  } catch {}
+  return (seventvCache[twitchId] = map);
+}
+// в старых импортированных логах (примерно до конца 2018) теги восстановлены без значков: пустые значки там ничего не значат
+const informative = t => !!(t && (t.id || t.mod !== undefined || t.badges));
+function analyze(msgs, seven, sevenGlobal, twitchAgg, sevenAgg) {
+  let count = 0, sawMod = false, firstModAt = null, firstMsgAt = null, streak = null;
+  for (const m of msgs) {
+    const tg = m.tags || {};
+    // стрик, опубликованный в чат: USERNOTICE viewermilestone / watch-streak
+    if (tg['msg-id'] === 'viewermilestone' && tg['msg-param-category'] === 'watch-streak') {
+      const v = +tg['msg-param-value']; if (v && (!streak || m.timestamp > streak.at)) streak = { value: v, at: m.timestamp };
+      continue;
+    }
+    if (m.type !== undefined && m.type !== 1) continue;                       // только обычные сообщения
+    if (!String(m.timestamp || '').startsWith(String(YEAR))) continue;
+    count++;
+    const tags = tg, text = m.text || '', cps = Array.from(text), twitchNames = new Set();
+    if (informative(tags) && (!firstMsgAt || m.timestamp < firstMsgAt)) firstMsgAt = m.timestamp;
+    if (/(^|,)moderator\//.test(tags.badges || '')) { sawMod = true; if (!firstModAt || m.timestamp < firstModAt) firstModAt = m.timestamp; }
+    if (tags.emotes) for (const part of tags.emotes.split('/')) {
+      const [id, ranges] = part.split(':'); if (!id || !ranges) continue;
+      for (const r of ranges.split(',')) {
+        const [s, e] = r.split('-').map(Number), name = cps.slice(s, e + 1).join('');
+        twitchNames.add(name);
+        (twitchAgg[id] ||= { id, name, count: 0 }).count++;
+      }
+    }
+    for (const w of text.split(/\s+/)) {
+      if (!w || twitchNames.has(w)) continue;
+      const e = seven.get(w) || sevenGlobal.get(w); if (!e) continue;
+      (sevenAgg[e.id] ||= { id: e.id, name: e.name, count: 0 }).count++;
+    }
+  }
+  return { count, sawMod, firstModAt, firstMsgAt, streak };
+}
+function mergeAnalysis(c, a, add) {
+  c.messages = (add ? c.messages || 0 : 0) + a.count;
+  c.sawMod = (add && c.sawMod) || a.sawMod;
+  if (a.firstModAt && (!c.firstModAt || a.firstModAt < c.firstModAt)) c.firstModAt = a.firstModAt;
+  if (a.firstMsgAt && (!c.firstMsgAt || a.firstMsgAt < c.firstMsgAt)) c.firstMsgAt = a.firstMsgAt;
+  if (a.streak && (!c.sharedStreak || a.streak.at > c.sharedStreak.at)) c.sharedStreak = a.streak;
+}
+// «модератор с»: первое сообщение со значком модератора в логах чата, от самого старого месяца
+async function findFirstModBadge(c, user) {
+  if (!c?.logHost) return null;
+  const before = (c.allMonths || []).filter(x => x.y < YEAR).sort((a, b) => a.y - b.y || a.m - b.m);
+  let seenInfo = false, lastNonModAt = null; const gaps = [];
+  for (const { y, m } of before.slice(0, 60)) {
+    const got = await fetchMonth(c.login, user, m, c.logHost, 1500, y);    // с повторами и запасным логгером: пропуск месяца исказил бы дату
+    if (!got) { gaps.push(`${y}-${String(m).padStart(2, '0')}`); continue; }
+    const msgs = got.filter(x => (x.type === undefined || x.type === 1) && informative(x.tags)).sort((a, b) => (a.timestamp < b.timestamp ? -1 : 1));
+    for (const x of msgs) {
+      if (/(^|,)moderator\//.test(x.tags.badges || '')) return { at: x.timestamp, beforeCoverage: !seenInfo, lastNonModAt, gaps: gaps.length ? gaps : undefined };
+      seenInfo = true; lastNonModAt = x.timestamp;
+    }
+  }
+  if (c.firstModAt) {                                    // в прошлых годах значка нет — берём текущий год
+    const earlierNonMod = c.firstMsgAt && c.firstMsgAt < c.firstModAt;
+    return { at: c.firstModAt, beforeCoverage: !seenInfo && !earlierNonMod, lastNonModAt: earlierNonMod ? c.firstMsgAt : lastNonModAt, gaps: gaps.length ? gaps : undefined };
+  }
+  return null;
+}
+async function modSinceFor(ch, c, me) {
+  try { ch.badgeSince = await findFirstModBadge(c, me.login); } catch {}
+  try {                                                // официальный список модераторов Twitch (через api.ivr.fi): дата последнего назначения
+    const d = await getJSON(`https://api.ivr.fi/v2/twitch/modvip/${ch.login}`);
+    const x = (d?.mods || []).find(x => x.id === me.id || x.login?.toLowerCase() === me.login);
+    if (x?.grantedAt) ch.twitchGrantedAt = x.grantedAt;
+  } catch {}
+  if (ON_TWITCH && AUTH && ch.id && ch.badgeSince?.at) { try { ch.grantEvent = await findGrantEvent(ch, me.id, ch.badgeSince.at); } catch {} }
+}
+// текущий стрик просмотров (режим Twitch): channel.self.watchStreakMilestone, пачками по 15 каналов
+async function fetchStreaks(chs) {
+  const list = chs.filter(c => /^\d+$/.test(c.id || ''));
+  for (let i = 0; i < list.length; i += 15) {
+    const part = list.slice(i, i + 15);
+    const q = 'query Streaks { ' + part.map((c, k) => `c${k}: channel(id: "${c.id}") { id self { watchStreakMilestone { state expiresAt watchStreakMilestone { value category shareStatus } missedStreams { state expiresAt } } } }`).join(' ') + ' }';
+    const { data, errors } = await gql(q);
+    if (!data) { log('⚠ стрики: ' + (errText(errors) || 'нет данных')); continue; }
+    part.forEach((c, k) => {
+      if (!data['c' + k]) return;
+      c.streakChecked = true;
+      const w = data['c' + k].self?.watchStreakMilestone; if (!w) return;
+      const susp = (w.missedStreams || []).filter(x => x.state === 'SUSPENDED');
+      c.streak = { value: isNum(w.watchStreakMilestone?.value) ? w.watchStreakMilestone.value : null, state: w.state || null,
+                   recoverBy: susp.map(x => x.expiresAt).filter(Boolean).sort()[0] || w.expiresAt || null, missed: susp.length,
+                   milestone: !!w.watchStreakMilestone, shareStatus: w.watchStreakMilestone?.shareStatus || null };
+    });
+  }
+}
+async function scanChatLogs(list, login) {
+  const sevenGlobal = await get7tvSet('global');
+  const twitchAgg = {}, sevenAgg = {};
+  const seven = async c => c.id ? await get7tvSet(c.id) : new Map();
+  prog.add(list.length);
+  await pool(list, 3, async c => {
+    const logs = await fetchUserLogs(c.login, login);
+    let a = { count: 0, sawMod: false };
+    if (logs.msgs.length) a = analyze(logs.msgs, await seven(c), sevenGlobal, twitchAgg, sevenAgg);
+    Object.assign(c, { months: logs.months, allMonths: logs.allMonths, logHost: logs.host, scanned: true, failedMonths: logs.failed, listFailed: !!logs.listFailed });
+    mergeAnalysis(c, a, false);
+    prog.tick();
+  });
+  // каналы, где не ответил даже список месяцев, — запрашиваем заново по одному
+  const relist = list.filter(c => c.listFailed);
+  if (relist.length && LOG_HOSTS.every(hostDown)) log(`⚠ логгеры недоступны — не проверено каналов: ${relist.length}`);
+  else if (relist.length) {
+    log(`↻ повторно запрашиваю логи: ${relist.map(c => c.login).join(', ')}`);
+    for (const c of relist) {
+      await sleep(hostDown(LOG_HOSTS[0]) ? 300 : 2500);
+      const logs = await fetchUserLogs(c.login, login, 4);
+      const a = logs.msgs.length ? analyze(logs.msgs, await seven(c), sevenGlobal, twitchAgg, sevenAgg) : { count: 0, sawMod: false };
+      Object.assign(c, { months: logs.months, allMonths: logs.allMonths, logHost: logs.host, failedMonths: logs.failed, listFailed: !!logs.listFailed });
+      mergeAnalysis(c, a, false);
+    }
+  }
+  // второй, медленный проход по месяцам, которые не загрузились с первого раза
+  const retry = list.filter(c => c.failedMonths?.length);
+  if (retry.length) {
+    log(`↻ дозагружаю пропущенные месяцы: ${retry.map(c => c.login + ' (' + c.failedMonths.join(',') + ')').join(', ')}`);
+    for (const c of retry) {
+      const still = [];
+      for (const m of c.failedMonths) {
+        await sleep(1500);
+        const got = await fetchMonth(c.login, login, m, c.logHost, 3000);
+        if (got) mergeAnalysis(c, analyze(got, await seven(c), sevenGlobal, twitchAgg, sevenAgg), true);
+        else still.push(m);
+      }
+      c.failedMonths = still;
+    }
+  }
+  for (const c of list) {
+    if (c.messages) log(`💬 ${c.login}: ${fmt(c.messages)} сообщ. (${c.logHost.replace('https://', '')})`);
+    if (c.failedMonths?.length) log(`⚠ ${c.login}: месяцы ${c.failedMonths.join(',')} так и не загрузились — сообщения за них не посчитаны`);
+    if (c.listFailed) log(`⚠ ${c.login}: логгеры не ответили — канал не проверен`);
+  }
+  return { twitch: Object.values(twitchAgg), seventv: Object.values(sevenAgg) };
+}
+
+async function retryFailedLogs() {
+  const s = state; if (!s) return;
+  const fails = s.channels.filter(c => c.listFailed || c.failedMonths?.length);
+  if (!fails.length) return;
+  for (const k in hostHealth) delete hostHealth[k];          // даём логгерам ещё шанс
+  begin(); log(`↻ повторяю загрузку логов: ${fails.map(c => c.login).join(', ')}`);
+  const agg = { twitch: Object.fromEntries(s.emotes.twitch.map(e => [e.id, { ...e }])), seventv: Object.fromEntries(s.emotes.seventv.map(e => [e.id, { ...e }])) };
+  const sevenGlobal = await get7tvSet('global');
+  const seven = async c => c.id ? await get7tvSet(c.id) : new Map();
+  prog.add(fails.length);
+  for (const c of fails) {
+    if (c.listFailed) {                                         // канал не был проверен — загружаем целиком
+      const logs = await fetchUserLogs(c.login, s.me.login, 4);
+      const a = logs.msgs.length ? analyze(logs.msgs, await seven(c), sevenGlobal, agg.twitch, agg.seventv) : { count: 0, sawMod: false };
+      Object.assign(c, { months: logs.months, allMonths: logs.allMonths, logHost: logs.host, failedMonths: logs.failed, listFailed: !!logs.listFailed, scanned: true });
+      mergeAnalysis(c, a, false);
+    } else {                                                    // догружаем только пропущенные месяцы
+      const still = [];
+      for (const m of c.failedMonths) {
+        const got = await fetchMonth(c.login, s.me.login, m, c.logHost, 2000);
+        if (got) mergeAnalysis(c, analyze(got, await seven(c), sevenGlobal, agg.twitch, agg.seventv), true); else still.push(m);
+      }
+      c.failedMonths = still;
+    }
+    log(c.listFailed || c.failedMonths?.length ? `⚠ ${c.login}: снова не загрузилось` : `💬 ${c.login}: ${fmt(c.messages || 0)} сообщ.`);
+    prog.tick();
+  }
+  s.emotes = { twitch: Object.values(agg.twitch), seventv: Object.values(agg.seventv) };
+  for (const ch of s.mods || []) {                              // дата модератора по значку могла не найтись без логов
+    const c = s.channels.find(x => x.login === ch.login);
+    if (c && fails.includes(c) && !ch.badgeSince && c.logHost) { try { await modSinceFor(ch, c, s.me); } catch {} }
+  }
+  prog.done = prog.total; prog.paint(); render();
+}
+
+// ---------- roles.tv: каналы, где ник модератор / VIP / саб ----------
+const rtDate = s => s ? s.replace(' ', 'T').slice(0, 23) + 'Z' : null;
+async function rolesTv(role, login, maxPages = 6) {
+  const out = []; let after = null;
+  for (let i = 0; i < maxPages; i++) {
+    const p = new URLSearchParams({ per_page: '100' }); if (after) p.set('after', after);
+    const d = await getJSON(`https://roles.tv/api/stats/user/${role}/login/${encodeURIComponent(login)}?${p}`, { ok404: true });
+    if (!d) break;
+    out.push(...(d.data || []).filter(x => x.active !== false));
+    after = d.cursor; if (!after) break;
+  }
+  return out;
+}
+
+// ---------- реестр каналов ----------
+function registry() {
+  const m = new Map();
+  return {
+    add(c, tag) {
+      const login = String(c?.login || '').toLowerCase(); if (!/^[a-z0-9_]{2,25}$/.test(login)) return null;
+      let x = m.get(login);
+      if (!x) m.set(login, x = { login, id: null, displayName: login, avatar: null, tags: [] });
+      if (c.id && !x.id) x.id = String(c.id);
+      if (c.displayName) x.displayName = c.displayName;
+      if (c.avatar && !x.avatar) x.avatar = c.avatar;
+      if (tag && !x.tags.includes(tag)) x.tags.push(tag);
+      return x;
+    },
+    all: () => [...m.values()], get: l => m.get(l)
+  };
+}
+const PRIORITY = ['top', 'mod', 'extra', 'gdpr', 'vip', 'founder', 'sub', 'follow'];
+function scanOrder(chs) {
+  const rank = c => Math.min(...c.tags.map(t => { const i = PRIORITY.indexOf(t); return i < 0 ? 99 : i; }));
+  return [...chs].sort((a, b) => rank(a) - rank(b)).slice(0, MAX_LOG_CHANNELS);
+}
+function parseChannels(s) {
+  return [...new Set(String(s || '').split(/[\s,;]+/).map(x => x.trim().toLowerCase().replace(/^@/, '').replace(/^https?:\/\/(www\.)?twitch\.tv\//, '').replace(/\/.*$/, '')).filter(x => /^[a-z0-9_]{2,25}$/.test(x)))];
+}
+
+// ---------- сбор: режим Twitch (сессия аккаунта) ----------
+async function collectTwitch() {
+  begin();
+  $('#regoTwitch').disabled = true;
+  try {
+    const meR = await gql(Q.ME);
+    const me0 = meR.data?.currentUser;
+    if (!me0) throw new Error('Twitch не вернул аккаунт: ' + (errText(meR.errors) || 'похоже, вход в аккаунт не выполнен'));
+    const me = { id: me0.id, login: me0.login, displayName: me0.displayName, avatar: me0.profileImageURL };
+    $('#twitchWho').innerHTML = `Режим Twitch: <b>${esc(me.displayName)}</b>. Данные берутся из твоего аккаунта.`;
+    log(`👤 ${me.displayName} (${me.login})`);
+    prog.add(7);
+    const step = p => p.finally(() => prog.tick());
+    const [recap, modEdges, followEdges, rMods, rVip, rSub, rFound] = await Promise.all([
+      step(fetchRecap(me.id).catch(e => ({ error: e.message }))),
+      step(gqlPages(Q.MODCH, {}, d => d?.moderatedChannels, 10).catch(e => { log('⚠ каналы модерации: ' + e.message); return null; })),
+      step(gqlPages(Q.FOLLOWS, {}, d => d?.currentUser?.follows, 3).catch(e => { log('⚠ подписки: ' + e.message); return []; })),
+      step(rolesTv('moderators', me.login).catch(() => [])), step(rolesTv('vips', me.login).catch(() => [])),
+      step(rolesTv('subscribers', me.login).catch(() => [])), step(rolesTv('founders', me.login).catch(() => []))
+    ]);
+    if (recap.error) log('⚠ Recap 2026: ' + recap.error); else log(`📊 Recap 2026: ${fmtH(recap.totalHours || 0)} ч, ${fmt(recap.chats || 0)} сообщ., топ каналов: ${recap.top.length}`);
+
+    const reg = registry();
+    for (const t of recap.top || []) reg.add(t, 'top');
+    const since = Object.fromEntries(rMods.map(x => [x.login.toLowerCase(), rtDate(x.grantedAt)]));
+    const modList = (modEdges ? modEdges.map(e => e.node).filter(Boolean).map(n => ({ login: n.login, id: n.id, displayName: n.displayName, avatar: n.profileImageURL }))
+                              : rMods.map(x => ({ login: x.login, id: x.id, displayName: x.displayName, avatar: x.avatar })));
+    for (const c of modList) reg.add(c, 'mod');
+    for (const x of rVip) reg.add({ login: x.login, id: x.id, displayName: x.displayName, avatar: x.avatar }, 'vip');
+    for (const x of rSub) reg.add({ login: x.login, id: x.id, displayName: x.displayName, avatar: x.avatar }, 'sub');
+    for (const x of rFound) reg.add({ login: x.login, id: x.id, displayName: x.displayName, avatar: x.avatar }, 'founder');
+    for (const e of followEdges) if (e?.node) reg.add({ login: e.node.login, id: e.node.id, displayName: e.node.displayName, avatar: e.node.profileImageURL }, 'follow');
+    for (const l of parseChannels($('#channels').value)) reg.add({ login: l }, 'extra');
+    for (const l of gdprChannels) reg.add({ login: l }, 'gdpr');
+    log(`📺 каналов найдено: ${reg.all().length} (модерация: ${modList.length}${modEdges ? '' : ', по roles.tv'}, подписки: ${followEdges.length})`);
+    await fillIds(reg);
+
+    // модерация и логи чата — параллельно
+    const mods = modList.map(c => ({ ...reg.get(c.login.toLowerCase()), since: since[c.login.toLowerCase()] || null }));
+    prog.add(mods.length);
+    const modTask = pool(mods.filter(m => m.id), 2, async ch => {
+      await modStatsFor(ch, me.id);
+      const s = ch.summary, L = ch.logs;
+      log(`🛡️ ${ch.login}: сводка — ` + (s?.error ? s.error : (s?.rows ? `строк ${s.rows}${s.listed ? `, у тебя: удалено ${s.deleted}, мутов ${s.timeouts}, банов ${s.bans}` : ', тебя в ней нет'}` : 'пусто')) +
+          `; журнал — ` + (L?.error ? L.error : `записей ${L?.total || 0}, твоих ${L?.mine || 0}` + (L?.complete ? ', весь год' : L?.oldest ? ', с ' + L.oldest.slice(0, 10) : '')));
+      prog.tick();
+    });
+    prog.tick(mods.filter(m => !m.id).length);
+    const scanList = scanOrder(reg.all().filter(c => c.login !== me.login));
+    const [emotes] = await Promise.all([scanChatLogs(scanList, me.login), modTask]);
+    log('📅 ищу дату назначения модератором и стрики просмотров…');
+    await pool(mods, 2, ch => modSinceFor(ch, reg.get(ch.login), me));             // ошибки этих шагов не должны ломать весь отчёт
+    try { await fetchStreaks(reg.all().filter(c => c.tags.includes('top') || c.tags.includes('mod') || c.messages > 0).slice(0, 90)); }
+    catch (e) { log('⚠ стрики просмотров: ' + e.message); }
+    const withStreak = reg.all().filter(c => isNum(c.streak?.value)).length;
+    log(`🔥 стрики: ${withStreak ? 'найдено на ' + withStreak + ' ' + plural(withStreak, 'канале', 'каналах', 'каналах') : 'Twitch не вернул активных стриков'}`);
+    for (const ch of mods) if (ch.badgeSince) log(`📅 ${ch.login}: первый значок модератора ${ch.badgeSince.at.slice(0, 10)}` + (ch.twitchGrantedAt ? `, в списке Twitch с ${ch.twitchGrantedAt.slice(0, 10)}` : '') + (ch.grantEvent?.at ? `, назначение в журнале: ${ch.grantEvent.by || '—'}` : ''));
+
+    state = { mode: 'twitch', at: new Date().toISOString(), me, recap: recap.error ? null : recap, recapError: recap.error || null,
+              channels: reg.all(), emotes, mods,
+              modAccess: !!modEdges || mods.some(m => (m.summary && !m.summary.error) || m.logs?.pages) };
+    prog.done = prog.total; prog.paint();
+    render();
+  } catch (e) {
+    log('❌ ' + e.message);
+    if (!state) { $('#publicBlock').style.display = 'block'; $('#heroText').textContent = 'Не получилось прочитать аккаунт Twitch. Можно собрать данные по нику без входа.'; }
+  } finally { $('#regoTwitch').disabled = false; }
+}
+async function fillIds(reg) {
+  const need = reg.all().filter(c => !c.id || !c.avatar).map(c => c.login);
+  if (!need.length) return;
+  const users = await ivrUsers(need);
+  for (const l of need) { const u = users[l]; if (u) reg.add({ login: l, id: u.id, displayName: u.displayName, avatar: u.logo }); }
+}
+
+// ---------- сбор: публичный режим (только ник) ----------
+async function collectPublic() {
+  const login = $('#login').value.trim().toLowerCase().replace(/^@/, '');
+  if (!/^[a-z0-9_]{2,25}$/.test(login)) { alert('Введи корректный ник Twitch'); return; }
+  store.set('form', { login, channels: $('#channels').value });
+  begin(); $('#go').disabled = true;
+  try {
+    prog.add(5);
+    const step = p => p.finally(() => prog.tick());
+    const [users, rMods, rVip, rSub, rFound] = await Promise.all([
+      step(ivrUsers([login])), step(rolesTv('moderators', login).catch(() => [])), step(rolesTv('vips', login).catch(() => [])),
+      step(rolesTv('subscribers', login).catch(() => [])), step(rolesTv('founders', login).catch(() => []))
+    ]);
+    const u = users[login];
+    const me = { id: u?.id || null, login, displayName: u?.displayName || login, avatar: u?.logo || null };
+    const reg = registry();
+    for (const x of rMods) reg.add({ login: x.login, id: x.id, displayName: x.displayName, avatar: x.avatar }, 'mod');
+    for (const x of rVip) reg.add({ login: x.login, id: x.id, displayName: x.displayName, avatar: x.avatar }, 'vip');
+    for (const x of rSub) reg.add({ login: x.login, id: x.id, displayName: x.displayName, avatar: x.avatar }, 'sub');
+    for (const x of rFound) reg.add({ login: x.login, id: x.id, displayName: x.displayName, avatar: x.avatar }, 'founder');
+    for (const l of parseChannels($('#channels').value)) reg.add({ login: l }, 'extra');
+    for (const l of gdprChannels) reg.add({ login: l }, 'gdpr');
+    log(`📺 каналов найдено: ${reg.all().length} (модератор: ${rMods.length}, VIP: ${rVip.length}, саб/основатель: ${rSub.length + rFound.length})`);
+    if (!reg.all().length) log('ℹ roles.tv не знает каналов для этого ника. Добавь каналы в «Дополнительно» или открой страницу в режиме Twitch.');
+    await fillIds(reg);
+    const since = Object.fromEntries(rMods.map(x => [x.login.toLowerCase(), rtDate(x.grantedAt)]));
+    const mods = rMods.map(x => ({ ...reg.get(x.login.toLowerCase()), since: since[x.login.toLowerCase()] }));
+    const emotes = await scanChatLogs(scanOrder(reg.all().filter(c => c.login !== login)), login);
+    await pool(mods, 2, ch => modSinceFor(ch, reg.get(ch.login), me));
+    state = { mode: 'public', at: new Date().toISOString(), me, recap: null, recapError: null, channels: reg.all(), emotes, mods, modAccess: false };
+    store.set('last', state);
+    prog.done = prog.total; prog.paint();
+    render();
+  } catch (e) { log('❌ ' + e.message); }
+  finally { $('#go').disabled = false; }
+}
+$('#go').addEventListener('click', () => collectPublic());
+$('#regoTwitch').addEventListener('click', () => collectTwitch());
+
+// ---------- выгрузка данных Twitch (GDPR), необязательно ----------
+function parseCSV(text) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; } else if (c !== '\r') f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+function minutesFromRows(header, rows, acc) {
+  const h = header.map(x => x.trim().toLowerCase());
+  const find = (re, not) => h.findIndex(x => re.test(x) && !(not && not.test(x)));
+  const ch = [find(/^channel$/), find(/^channel_?(name|login)$/), find(/channel/, /id|game|type|partner|status/)].find(i => i >= 0);
+  if (ch === undefined) return 0;
+  const tm = [find(/^time$/), find(/^(time|date|timestamp|server_time|day)/), find(/time|date/)].find(i => i >= 0);
+  const mi = find(/minute/, /id/);
+  let used = 0;
+  for (const r of rows) {
+    if (r.length < 2) continue;
+    const c = (r[ch] || '').trim().toLowerCase(); if (!c) continue;
+    if (tm >= 0) { const t = r[tm] || ''; const y = /^\d{9,13}$/.test(t) ? new Date(+t * (t.length <= 10 ? 1000 : 1)).getUTCFullYear() : +(t.match(/(20\d\d)/) || [])[1]; if (y !== YEAR) continue; }
+    let mins = 1; if (mi >= 0) { const v = parseFloat(r[mi]); if (!isNaN(v)) mins = v; }
+    acc[c] = (acc[c] || 0) + mins; used++;
+  }
+  return used;
+}
+async function handleGdpr(files) {
+  const acc = {}; let used = 0, scanned = 0;
+  const handleText = (name, text) => {
+    scanned++;
+    if (name.endsWith('.json')) {
+      try { const d = JSON.parse(text); const arr = Array.isArray(d) ? d : Object.values(d).find(Array.isArray) || [];
+        if (arr.length && typeof arr[0] === 'object') { const header = Object.keys(arr[0]); used += minutesFromRows(header, arr.map(o => header.map(k => String(o[k] ?? ''))), acc); } } catch {}
+      return;
+    }
+    const rows = parseCSV(text); if (rows.length > 1) used += minutesFromRows(rows[0], rows.slice(1), acc);
+  };
+  for (const f of files) {
+    if (/\.zip$/i.test(f.name)) {
+      const zip = await JSZip.loadAsync(f);
+      for (const z of Object.values(zip.files).filter(z => !z.dir && /minute.?watched|watch/i.test(z.name) && /\.(csv|json)$/i.test(z.name))) handleText(z.name.toLowerCase(), await z.async('string'));
+    } else handleText(f.name.toLowerCase(), await f.text());
+  }
+  if (!used) { $('#gdprStatus').textContent = `Не нашёл событий просмотра за ${YEAR} (файлов: ${scanned}).`; return; }
+  watch = acc; store.set('watch', watch);
+  gdprChannels = Object.entries(acc).sort((a, b) => b[1] - a[1]).slice(0, 15).map(x => x[0]); store.set('gdprChannels', gdprChannels);
+  $('#gdprStatus').textContent = `✓ ${fmtH(Object.values(acc).reduce((a, b) => a + b, 0) / 60)} ч просмотра за ${YEAR}, каналов: ${Object.keys(acc).length}`;
+  if (state) render();
+}
+$('#gdpr').addEventListener('change', e => handleGdpr([...e.target.files]).catch(err => $('#gdprStatus').textContent = 'Ошибка: ' + err.message));
+
+// ---------- рендер ----------
+const SRC = { recap: '<span class="srcb recap">Twitch Recap</span>', logs: '<span class="srcb logs">логи чата</span>', gdpr: '<span class="srcb gdpr">выгрузка Twitch</span>', twitch: '<span class="srcb recap">Twitch</span>' };
+// стрик просмотров. Twitch отдаёт только состояние стрика (ACTIVE / SUSPENDED / NONE / RESET) и веху, пока её можно опубликовать;
+// точное текущее число он показывает лишь во время стрима (живые события в кнопке баллов канала).
+// Поэтому число — веха: из Twitch (если ждёт публикации) или последняя опубликованная в чат (логи).
+function streakOf(c) {
+  const st = c?.streak?.state || null, exact = isNum(c?.streak?.value) ? c.streak.value : null, shared = c?.sharedStreak || null;
+  if (!st && exact == null && !shared) return null;
+  const live = st === 'ACTIVE' || st === 'SUSPENDED';
+  const num = exact ?? (shared && (live || !st) ? shared.value : null);       // при NONE/RESET старая веха уже не текущая
+  return { state: st, exact, shared, live, num, recoverBy: c?.streak?.recoverBy || null, fromTwitch: !!st };
+}
+const dShort = x => new Date(x).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+function streakCell(c) {
+  const k = streakOf(c);
+  if (!k) return `<div class="stat"><b>—</b><span>стрика нет</span></div>`;
+  const susp = k.state === 'SUSPENDED' ? `<span class="warnc">под угрозой${k.recoverBy ? ' · спасти до ' + dShort(k.recoverBy) : ''}</span>` : '';
+  if (k.exact != null)
+    return `<div class="stat"><b><span class="fire">🔥</span> ${fmt(k.exact)}</b><span>${susp || 'стримов подряд'} ${SRC.twitch}</span></div>`;
+  if (k.fromTwitch && !k.live)
+    return `<div class="stat"><b>—</b><span>стрика нет${k.shared ? ` · была веха ${fmt(k.shared.value)} (${dShort(k.shared.at)})` : ''}</span></div>`;
+  if (k.num != null)
+    return `<div class="stat"><b><span class="fire">🔥</span> ${k.fromTwitch ? '≥' : ''}${fmt(k.num)}</b><span>${susp || (k.fromTwitch ? 'активен' : 'веха')} · веха ${dShort(k.shared.at)} ${SRC.logs}</span></div>`;
+  return `<div class="stat"><b><span class="fire">🔥</span></b><span>${susp || 'активен'} ${SRC.twitch}</span></div>`;   // активен, но вех в чате не было
+}
+// «модератор с»: запись о назначении в журнале модерации Twitch, первое сообщение со значком модератора в логах чата
+// или дата из списка модераторов Twitch, если она раньше первого значка и не противоречит логам
+function modSinceInfo(ch) {
+  const d = x => new Date(x).toLocaleDateString('ru-RU');
+  const g = ch.twitchGrantedAt || ch.since, b = ch.badgeSince, ev = ch.grantEvent?.at ? ch.grantEvent : null;
+  const far = (x, y) => x && y && Math.abs(Date.parse(x) - Date.parse(y)) > 2 * 864e5;
+  const re = (ch.logs?.roleEvents || []).filter(e => e.kind === 'mod+' && (!ev || Date.parse(e.at) > Date.parse(ev.at) + 864e5)).sort((a, b) => (a.at < b.at ? 1 : -1))[0];
+  const reNote = re ? ` · снят и назначен снова ${d(re.at)}` : '';
+  if (ev) return { main: `модератор с ${d(ev.at)}`, sub: `запись о назначении в журнале модерации Twitch${ev.by ? ' · кто назначил: ' + ev.by : ''}` + reNote +
+    (far(g, ev.at) && !(re && !far(g, re.at)) ? ` · в списке модераторов Twitch: с ${d(g)} (последнее назначение)` : '') };
+  const gEarlier = g && b && Date.parse(g) < Date.parse(b.at) && (!b.lastNonModAt || Date.parse(g) >= Date.parse(b.lastNonModAt));
+  const gapNote = b?.gaps?.length ? ` · не загрузились логи за ${b.gaps.length} ${plural(b.gaps.length, 'месяц', 'месяца', 'месяцев')}, дата может быть раньше` : '';
+  if (b && !gEarlier) return { main: `модератор ${b.beforeCoverage ? 'не позже ' : 'с '}${d(b.at)}`,
+    sub: (b.beforeCoverage ? 'значок модератора есть уже в самых ранних логах чата' : 'первое сообщение со значком модератора в логах чата') +
+         (far(g, b.at) ? ` · в списке модераторов Twitch: с ${d(g)} (последнее назначение)` : '') + gapNote };
+  if (g) return { main: `модератор с ${d(g)}`, sub: 'по списку модераторов Twitch' + (b && far(g, b.at) ? ` · в логах чата значок с ${d(b.at)}` + gapNote.replace(', дата может быть раньше', '') : '') };
+  return { main: 'twitch.tv/' + ch.login, sub: '' };
+}
+function ava(c, cls = 'ava') { return c?.avatar ? `<img class="${cls}" src="${esc(c.avatar)}" alt="" loading="lazy">` : `<div class="${cls}"></div>`; }
+function topChannels(s) {
+  const byLogin = Object.fromEntries(s.channels.map(c => [c.login, c]));
+  const out = [];
+  for (const t of (s.recap?.top || []).slice(0, 5)) {
+    const c = byLogin[t.login] || {};
+    // Twitch отдаёт «сообщений на канале», но в Recap 2026 не заполняет его (0) — тогда берём логи чата
+    const rc = isNum(t.chats) && t.chats > 0 ? t.chats : null, lc = c.scanned && !c.listFailed ? (c.messages || 0) : null;
+    out.push({ ...c, ...t, messages: rc ?? lc, msgSrc: rc != null ? 'recap' : (lc != null || c.listFailed ? 'logs' : null),
+               hours: isNum(t.hours) ? t.hours : (watch[t.login] ? watch[t.login] / 60 : null), hoursSrc: isNum(t.hours) ? 'recap' : (watch[t.login] ? 'gdpr' : null) });
+  }
+  if (out.length < 5) {
+    const used = new Set(out.map(x => x.login));
+    const anyG = Object.keys(watch).length > 0;
+    const rest = s.channels.filter(c => !used.has(c.login) && (c.messages > 0 || watch[c.login]))
+      .sort((a, b) => anyG ? ((watch[b.login] || 0) - (watch[a.login] || 0)) || (b.messages || 0) - (a.messages || 0) : (b.messages || 0) - (a.messages || 0));
+    for (const c of rest.slice(0, 5 - out.length)) out.push({ ...c, msgSrc: c.scanned ? 'logs' : null, hours: watch[c.login] ? watch[c.login] / 60 : null, hoursSrc: watch[c.login] ? 'gdpr' : null });
+  }
+  return out;
+}
+function render() {
+  const s = state; if (!s) return;
+  $('#tabs').style.display = 'flex';
+  $('#heroTitle').textContent = `${s.me.displayName}: ${YEAR}`;
+  $('#heroText').textContent = s.mode === 'twitch' ? 'Твой год по данным аккаунта Twitch и открытых логов чата. Пролистай вниз или открой вкладку модерации.'
+    : 'Твой год по открытым логам чата и roles.tv. Часы просмотра и действия модератора появятся в режиме Twitch.';
+
+  const top = topChannels(s);
+  const logsTotal = s.channels.reduce((a, c) => a + (c.messages || 0), 0);
+  const totalMsgs = isNum(s.recap?.chats) ? s.recap.chats : logsTotal;
+  const msgsSrc = isNum(s.recap?.chats) ? 'recap' : 'logs';
+  const gdprTotal = Object.values(watch).reduce((a, b) => a + b, 0) / 60;
+  const totalHours = isNum(s.recap?.totalHours) ? s.recap.totalHours : (gdprTotal || null);
+  const hoursSrc = isNum(s.recap?.totalHours) ? 'recap' : (gdprTotal ? 'gdpr' : null);
+  const activeCh = s.channels.filter(c => c.messages > 0).length;
+  // Twitch-смайлы: официальный топ Recap; если в нём меньше пяти — добираем из логов (с пометкой)
+  const recapEm = (s.recap?.emotes || []).slice().sort((a, b) => b.count - a.count).map(e => ({ ...e, src: 'recap' }));
+  const logEm = s.emotes.twitch.slice().sort((a, b) => b.count - a.count).map(e => ({ ...e, src: 'logs' }));
+  const tTop = [...recapEm, ...logEm.filter(e => !recapEm.some(r => r.id === e.id || r.name === e.name))].slice(0, 5);
+  const tSrc = recapEm.length ? 'recap' : 'logs';
+  const sTop = s.emotes.seventv.slice().sort((a, b) => b.count - a.count).slice(0, 5);
+  const emoteTotal = s.emotes.twitch.reduce((a, e) => a + e.count, 0) + s.emotes.seventv.reduce((a, e) => a + e.count, 0);
+  const fav = top[0];
+  const topHours = top.reduce((a, c) => a + (c.hours || 0), 0);
+  const ctaNeeded = s.mode !== 'twitch';
+
+  $('#panel-viewer').innerHTML = `
+  <div class="slide">
+    <span class="tag">Recap ${YEAR} · Сообщения</span>
+    <h2>Чат слышал тебя весь год ${SRC[msgsSrc]}</h2>
+    <p class="sub">${msgsSrc === 'recap' ? 'Всего сообщений по данным Twitch.' : `Всего сообщений в логах чата${activeCh ? ` на ${activeCh} ${plural(activeCh, 'канале', 'каналах', 'каналах')}` : ''}.`}</p>
+    <div class="big">${fmt(totalMsgs)}</div>
+    <div class="bigunit">${plural(totalMsgs, 'сообщение', 'сообщения', 'сообщений')}</div>
+    <div class="kpis">
+      <div class="kpi"><b>${isNum(totalHours) ? fmtH(totalHours) : '—'}</b><span>часов просмотра ${hoursSrc ? SRC[hoursSrc] : ''}</span></div>
+      <div class="kpi"><b>${isNum(s.recap?.days) ? fmt(s.recap.days) : '—'}</b><span>дней с Twitch ${isNum(s.recap?.days) ? SRC.recap : ''}</span></div>
+      <div class="kpi"><b>${fmt(totalMsgs / 365)}</b><span>сообщений в день в среднем</span></div>
+      <div class="kpi"><b>${fmt(emoteTotal)}</b><span>смайлов в логах ${SRC.logs}</span></div>
+    </div>
+    ${ctaNeeded ? `<div class="note">Часы просмотра Twitch не публикует ни в одном открытом API. Их отдаёт только твой аккаунт: открой страницу в режиме Twitch (инструкция вверху) или загрузи выгрузку данных.</div>` : ''}
+    ${s.recapError ? `<div class="note">Recap 2026 не ответил: ${esc(s.recapError)}. Цифры взяты из логов чата.</div>` : ''}
+  </div>
+
+  ${fav ? `<div class="slide">
+    <span class="tag">Recap ${YEAR} · Главный стример</span>
+    <h2>Твой №1 — ${esc(fav.displayName)}</h2>
+    <p class="sub">${[isNum(fav.hours) ? `${fmtH(fav.hours)} ч просмотра` : '', isNum(fav.messages) ? `${fmt(fav.messages)} ${plural(fav.messages, 'сообщение', 'сообщения', 'сообщений')} в чате` : ''].filter(Boolean).join(' и ') || 'Больше всего активности за год'}.</p>
+  </div>` : ''}
+
+  <div class="slide">
+    <span class="tag">Recap ${YEAR} · Топ-5 каналов</span>
+    <h2>Твои стримеры года</h2>
+    <p class="sub">${s.recap?.top?.length ? 'Порядок и часы взяты из официального Recap Twitch.' + (top.some(c => c.msgSrc === 'logs') ? ' Сообщения по каналам — из логов чата: Recap не отдаёт их по отдельным каналам.' : '') : (Object.keys(watch).length ? 'Отсортировано по часам из выгрузки данных Twitch.' : 'Отсортировано по сообщениям в логах, часов просмотра нет.')}</p>
+    ${top.length ? `<ol class="rank three">${top.map((c, i) => `<li>
+        <div class="n">${i + 1}</div>${ava(c)}
+        <div class="name">${esc(c.displayName || c.login)}<small>twitch.tv/${esc(c.login)}${c.tags?.includes('mod') ? ' · <span title="модератор">🛡️</span>' : ''}</small></div>
+        <div class="stat"><b>${isNum(c.messages) ? (c.msgSrc === 'logs' && c.failedMonths?.length ? '≥' : '') + fmt(c.messages) : '—'}</b><span>${c.listFailed && c.msgSrc !== 'recap' ? '<span class="warnc">логи не загрузились</span>' : c.msgSrc === 'logs' && c.failedMonths?.length ? '<span class="warnc">не все месяцы</span>' : plural(c.messages || 0, 'сообщение', 'сообщения', 'сообщений')} ${c.msgSrc ? SRC[c.msgSrc] : ''}</span></div>
+        <div class="stat"><b>${isNum(c.hours) ? fmtH(c.hours) : '—'}</b><span>часов ${c.hoursSrc ? SRC[c.hoursSrc] : ''}</span></div>
+        ${streakCell(c)}
+      </li>`).join('')}</ol>` : `<div class="empty">Каналов с активностью не найдено.</div>`}
+    <div class="kpis">
+      <div class="kpi"><b>${fmt(top.reduce((a, c) => a + (c.messages || 0), 0))}</b><span>сообщений у топ-5</span></div>
+      <div class="kpi"><b>${topHours ? fmtH(topHours) : '—'}</b><span>часов у топ-5</span></div>
+      <div class="kpi"><b>${isNum(totalHours) ? fmtH(totalHours) : '—'}</b><span>часов всего за год</span></div>
+    </div>
+  </div>
+
+  ${streakSlide(s)}
+
+  <div class="slide">
+    <span class="tag">Recap ${YEAR} · Смайлы</span>
+    <h2>Без слов. Только эмоуты</h2>
+    <p class="sub">Twitch: ${tSrc === 'recap' ? 'топ из официального Recap' : 'по меткам смайлов в логах чата'}. 7TV: по логам чата, наборам смайлов каналов и глобальному набору 7TV.</p>
+    <div class="emotes">
+      <div class="ecol"><h3><span class="badgeT">TWITCH</span> Топ-5 ${SRC[tSrc]}</h3>${emoteList(tTop, e => `https://static-cdn.jtvnw.net/emoticons/v2/${e.id}/default/dark/2.0`)}</div>
+      <div class="ecol"><h3><span class="badge7">7TV</span> Топ-5 ${SRC.logs}</h3>${emoteList(sTop, e => `https://cdn.7tv.app/emote/${e.id}/2x.webp`)}</div>
+    </div>
+  </div>
+
+  ${s.recap?.categories?.length ? `<div class="slide">
+    <span class="tag">Recap ${YEAR} · Категории</span>
+    <h2>Любимые категории года ${SRC.recap}</h2>
+    <div class="cats">${s.recap.categories.slice(0, 5).map(c => `<div class="cat">${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy">` : ''}${esc(c.name)}</div>`).join('')}</div>
+  </div>` : ''}
+
+  <div class="slide">
+    <span class="tag">Все каналы</span>
+    <h2>Сообщения по каналам ${SRC.logs}</h2>
+    <p class="sub">Каналы найдены автоматически${s.mode === 'twitch' ? ': топ Recap, модерация, подписки, VIP и сабки' : ': модерация, VIP и сабки по roles.tv'}. Здесь те, где в логах есть твои сообщения за ${YEAR}.</p>
+    ${s.channels.filter(c => c.messages > 0).length ? `<ol class="rank">${s.channels.filter(c => c.messages > 0).sort((a, b) => b.messages - a.messages).map((c, i) => `<li>
+        <div class="n">${i + 1}</div>${ava(c)}
+        <div class="name">${esc(c.displayName)}<small>${esc(c.tags.map(t => ({ top: 'топ Recap', mod: 'модератор', vip: 'VIP', sub: 'саб', founder: 'основатель', follow: 'подписка', extra: 'добавлен', gdpr: 'из выгрузки' }[t] || t)).join(' · '))}</small></div>
+        <div class="stat"><b>${fmt(c.messages)}</b><span>${plural(c.messages, 'сообщение', 'сообщения', 'сообщений')}</span></div>
+        ${streakCell(c)}
+      </li>`).join('')}</ol>` : `<div class="empty">В логах чата за ${YEAR} сообщений не найдено.</div>`}
+    ${(f => f.length ? `<div class="note">⚠ Не загрузились логи: ${f.map(c => esc(c.displayName || c.login) + (c.listFailed ? '' : ` (мес. ${c.failedMonths.join(', ')})`)).join(', ')}.
+      Логгеры иногда временно не отвечают — попробуй ещё раз. <button class="btn ghost small" id="retryLogs">↻ Повторить</button></div>` : '')(s.channels.filter(c => c.listFailed || c.failedMonths?.length))}
+    <div class="src">Собрано ${new Date(s.at).toLocaleString('ru-RU')}. Проверено каналов в логах: ${s.channels.filter(c => c.scanned).length}. Логгеры пишут не все каналы и не всегда с начала года.</div>
+  </div>`;
+  $('#retryLogs')?.addEventListener('click', e => { e.target.disabled = true; e.target.textContent = 'загружаю…'; retryFailedLogs(); });
+  renderMod();
+  reveal();
+}
+function streakSlide(s) {
+  const live = s.mode === 'twitch';
+  const rows = s.channels.map(c => ({ c, k: streakOf(c) }))
+    .filter(x => x.k && (live ? x.k.live || x.k.exact != null : x.k.num != null))
+    .sort((a, b) => (b.k.num ?? -1) - (a.k.num ?? -1) || (a.k.state === 'SUSPENDED') - (b.k.state === 'SUSPENDED'));
+  const best = rows.filter(x => x.k.num != null)[0];
+  const active = rows.filter(x => x.k.state === 'ACTIVE').length, susp = rows.filter(x => x.k.state === 'SUSPENDED').length;
+  return `<div class="slide">
+    <span class="tag">Recap ${YEAR} · Стрики</span>
+    <h2>Стрики просмотров 🔥</h2>
+    <p class="sub">Стрик — число стримов канала подряд без пропуска. ${live
+      ? 'Состояние стрика (активен, под угрозой) взято из твоего аккаунта Twitch. Точное текущее число Twitch показывает только во время стрима, в кнопке баллов канала, — в API его нет. Поэтому число здесь — последняя веха, опубликованная тобой в чат (по логам), со знаком «≥»: если стрик после неё не сбрасывался, сейчас он не меньше.'
+      : 'Без входа в Twitch видны только вехи стрика, опубликованные в чат (по логам), — значение на дату публикации. Состояние стриков — в режиме Twitch.'}</p>
+    ${rows.length ? `<div class="kpis">
+      ${best ? `<div class="kpi"><b>🔥 ${live && best.k.exact == null ? '≥' : ''}${fmt(best.k.num)}</b><span>самая большая веха — ${esc(best.c.displayName || best.c.login)}</span></div>` : ''}
+      ${live ? `<div class="kpi"><b>${fmt(active)}</b><span>${plural(active, 'активный стрик', 'активных стрика', 'активных стриков')}</span></div>
+      <div class="kpi"><b>${fmt(susp)}</b><span>под угрозой (пропущен стрим)</span></div>` : `<div class="kpi"><b>${fmt(rows.length)}</b><span>${plural(rows.length, 'канал', 'канала', 'каналов')} с вехами</span></div>`}
+    </div>
+    <ol class="rank one" style="margin-top:16px">${rows.slice(0, 20).map(({ c }, i) => `<li>
+        <div class="n">${i + 1}</div>${ava(c)}
+        <div class="name">${esc(c.displayName || c.login)}<small>twitch.tv/${esc(c.login)}</small></div>
+        ${streakCell(c)}
+      </li>`).join('')}</ol>` : `<div class="empty">${live ? 'Twitch не вернул активных стриков просмотра.' : 'В логах чата нет опубликованных вех стрика за ' + YEAR + ' год.'}</div>`}
+  </div>`;
+}
+function emoteList(list, src) {
+  if (!list.length) return `<div class="empty">Смайлов не найдено</div>`;
+  const mixed = new Set(list.map(e => e.src).filter(Boolean)).size > 1;
+  return list.map((e, i) => `<div class="erow"><div class="n">${i + 1}</div><img src="${src(e)}" alt="${esc(e.name)}" loading="lazy"><div class="en">${esc(e.name)}${mixed && e.src ? SRC[e.src] : ''}</div><div class="ec">${fmt(e.count)}×</div></div>`).join('');
+}
+function modNumbers(ch) {
+  const S = ch.summary, s = S && !S.error && S.rows > 0 ? S : null;     // пустая сводка — «нет данных», а не ноль
+  const L = ch.logs?.pages ? ch.logs : null, full = !!L?.complete;
+  const sSum = s ? ACTS.reduce((a, k) => a + (s[k] || 0), 0) : 0;
+  const logsExact = full && !(s && L.mine === 0 && sSum > 0);            // полный журнал точнее сводки, если он вообще видит твои действия
+  const pick = (sv, lv) => logsExact ? lv : (s ? Math.max(sv || 0, lv || 0) : (L ? lv : null));
+  return {
+    deleted: pick(s?.deleted, L?.deleted), tActions: pick(s?.timeouts, L?.timeouts), bActions: pick(s?.bans, L?.bans), warns: pick(s?.warns, L?.warns),
+    tUsers: L ? L.tUsers.length : null, bUsers: L ? L.bUsers.length : null,
+    full: logsExact, partial: !!L && !logsExact, oldest: L?.oldest,
+    src: [s ? `сводка${s.listed ? '' : ' (тебя в ней нет)'}` : null,
+          L ? `журнал: ${fmt(L.total)} ${plural(L.total, 'запись', 'записи', 'записей')}, твоих ${fmt(L.mine)}${full ? '' : L.oldest ? ', с ' + L.oldest.slice(0, 10) : ''}` : null].filter(Boolean).join(' · '),
+    // пустая или недоступная сводка — не проблема, если журнал прочитан целиком (модераторам Twitch сводку обычно не отдаёт)
+    issues: [full ? null : (S?.error ? 'сводка: ' + S.error : (S && !s ? 'сводка пуста' : null)), ch.logs?.error ? 'журнал: ' + ch.logs.error : null,
+             L?.dbg?.windowErrors?.length ? `журнал: не прочитано мес. ${L.dbg.windowErrors.map(w => w.month.slice(5)).join(',')}` : null].filter(Boolean).join(' · ')
+  };
+}
+function cellUsers(users, actions, full, partial) {
+  if (users == null && actions == null) return '—';
+  if (full && users != null) return `<b>${fmt(users)}</b><small>${plural(users, 'пользователь', 'пользователя', 'пользователей')} · ${fmt(actions ?? users)} действ.</small>`;
+  if (partial && users != null) return `<b>${fmt(actions ?? users)}</b><small>действ. · ≥${fmt(users)} польз.</small>`;
+  return `<b>${fmt(actions)}</b><small>действий</small>`;
+}
+function renderMod() {
+  const s = state, p = $('#panel-mod');
+  const mods = s.mods || [];
+  const withNums = mods.map(ch => ({ ch, n: modNumbers(ch), chat: s.channels.find(c => c.login === ch.login) }));
+  const sum = k => withNums.reduce((a, x) => a + (x.n[k] || 0), 0);
+  const haveStats = s.mode === 'twitch' && s.modAccess;
+  // итог в пользователях, только если по каждому каналу с мутами/банами журнал прочитан целиком; иначе — в действиях
+  const byUsers = withNums.every(x => x.n.full || !((x.n.tActions || 0) + (x.n.bActions || 0)));
+  const modTotal = k => withNums.reduce((a, x) => a + ((byUsers && x.n.full ? x.n[k + 'Users'] : x.n[k + 'Actions']) || 0), 0);
+  p.innerHTML = `
+  <div class="slide">
+    <span class="tag">Recap ${YEAR} · Модерация</span>
+    <h2>${mods.length ? `Ты модератор на ${mods.length} ${plural(mods.length, 'канале', 'каналах', 'каналах')}` : 'Каналов модерации не найдено'}</h2>
+    <p class="sub">${s.mode === 'twitch' ? (s.modAccess ? 'Список каналов взят из твоего аккаунта Twitch (как в Режиме модератора).' : 'Twitch не отдал список каналов, использован roles.tv.')
+      : 'Список каналов взят из roles.tv, сервиса, который отслеживает роли модераторов и VIP на Twitch.'}</p>
+    ${haveStats && mods.length ? `<div class="kpis">
+      <div class="kpi"><b>${fmt(sum('deleted'))}</b><span>сообщений удалено тобой</span></div>
+      <div class="kpi"><b>${fmt(modTotal('t'))}</b><span>${byUsers ? 'пользователей замучено' : 'мутов (таймаутов)'}</span></div>
+      <div class="kpi"><b>${fmt(modTotal('b'))}</b><span>${byUsers ? 'пользователей забанено' : 'банов'}</span></div>
+      <div class="kpi"><b>${fmt(sum('warns'))}</b><span>предупреждений</span></div>
+    </div>` : ''}
+    ${!haveStats ? `<div class="note"><b>Удаления, муты и баны</b> видны только модератору: Twitch пишет их в журнал модерации канала, но не в открытый чат.
+      Открой страницу в режиме Twitch (инструкция вверху), и они посчитаются сами по каждому каналу.</div>` : ''}
+  </div>
+  ${mods.length ? `<div class="slide">
+    <span class="tag">По каналам</span>
+    <h2>Модерация по каналам</h2>
+    <div class="tblwrap"><table class="mod">
+      <thead><tr><th>Канал</th><th>Сообщений</th><th>Удалено сообщ.</th><th>Замучено</th><th>Забанено</th><th>Предупр.</th>${haveStats ? '<th>Источник</th>' : ''}</tr></thead>
+      <tbody>${withNums.sort((a, b) => ((b.n.deleted || 0) + (b.n.tActions || 0) + (b.n.bActions || 0)) - ((a.n.deleted || 0) + (a.n.tActions || 0) + (a.n.bActions || 0)) || (b.chat?.messages || 0) - (a.chat?.messages || 0)).map(({ ch, n, chat }) => `<tr>
+        <td><div class="who">${ch.avatar ? `<img src="${esc(ch.avatar)}" alt="">` : ''}<div><b>${esc(ch.displayName || ch.login)}</b>${(i => `<small>${esc(i.main)}</small>${i.sub ? `<small class="dim">${esc(i.sub)}</small>` : ''}`)(modSinceInfo(ch))}</div></div></td>
+        <td>${chat?.scanned ? `<b>${fmt(chat.messages || 0)}</b><small>в логах</small>` : '—'}</td>
+        <td>${n.deleted != null ? `<b>${fmt(n.deleted)}</b>` : '—'}</td>
+        <td>${cellUsers(n.tUsers, n.tActions, n.full, n.partial)}</td>
+        <td>${cellUsers(n.bUsers, n.bActions, n.full, n.partial)}</td>
+        <td>${n.warns != null ? `<b>${fmt(n.warns)}</b>` : '—'}</td>
+        ${haveStats ? `<td><small>${esc(n.src || '—')}${n.issues ? `<br><span class="warnc">⚠ ${esc(n.issues)}</span>` : ''}</small>${n.partial && ch.logs && !ch.logs.complete && !ch.logs.error ? `<button class="btn ghost small" data-more="${esc(ch.login)}">досчитать</button>` : ''}</td>` : ''}
+      </tr>`).join('')}</tbody>
+      ${haveStats ? `<tfoot><tr><td>Итого</td><td></td><td>${fmt(sum('deleted'))}</td><td>${fmt(modTotal('t'))}<small>${byUsers ? 'польз.' : 'действий'}</small></td><td>${fmt(modTotal('b'))}<small>${byUsers ? 'польз.' : 'действий'}</small></td><td>${fmt(sum('warns'))}</td><td></td></tr></tfoot>` : ''}
+    </table></div>
+    ${haveStats ? `<div class="note"><b>Откуда цифры.</b> «Сводка» — счётчики Twitch по каждому модератору за ${YEAR} год (раздел «Активность модераторов» в сводке модерации).
+      «Журнал» — журнал действий модераторов канала. Из него берётся число <b>разных</b> пользователей, получивших от тебя мут или бан (повторные действия против одного человека не считаются).
+      <b>«Модератор с»</b> — запись о назначении в журнале модерации Twitch, а если её там уже нет — первое сообщение со значком модератора в логах чата. Twitch в списке модераторов хранит только дату <i>последнего</i> назначения, она показана отдельно, если отличается.
+      Если журнал не прочитан до начала года, показано число действий, а уникальные пользователи — нижняя граница (≥). Кнопка «досчитать» дочитывает журнал до конца.</div>
+    <div class="row" style="margin-top:12px"><button class="btn ghost small" id="copyDebug">🔧 Скопировать отчёт для отладки</button>
+      <span class="hint" id="debugStatus" style="margin:0">Только счётчики и ответы Twitch, без токена и без ников других людей.</span></div>` : ''}
+  </div>` : ''}`;
+  p.querySelector('#copyDebug')?.addEventListener('click', async () => {
+    const text = JSON.stringify(debugReport(), null, 1);
+    try { await navigator.clipboard.writeText(text); $('#debugStatus').textContent = '✓ отчёт скопирован — пришли его в чат'; }
+    catch { download('recap2026-debug.json', text); $('#debugStatus').textContent = 'Скачан файл recap2026-debug.json — пришли его в чат'; }
+  });
+  p.querySelectorAll('[data-more]').forEach(b => b.addEventListener('click', async () => {
+    const ch = state.mods.find(m => m.login === b.dataset.more); if (!ch) return;
+    b.disabled = true; b.textContent = 'читаю журнал…';
+    try { await modLogsScan(ch, state.me.id, 2000); } catch (e) { ch.logs.error = e.message; }
+    renderMod(); reveal();
+  }));
+}
+// отчёт для отладки: только счётчики и структура ответов Twitch, без токена и без ников других пользователей
+function debugReport() {
+  const s = state;
+  return {
+    page: 'recap2026', version: APP_VERSION, at: new Date().toISOString(), mode: s.mode, me: { id: s.me.id, login: s.me.login },
+    recap: s.recap ? { totalHours: s.recap.totalHours, chats: s.recap.chats, days: s.recap.days,
+      top: s.recap.top.map(t => ({ login: t.login, hours: t.hours, chats: t.chats, points: t.points })), emotes: s.recap.emotes.length, categories: s.recap.categories.length }
+      : { error: s.recapError },
+    modAccess: s.modAccess,
+    mods: (s.mods || []).map(m => ({ login: m.login, id: m.id, since: m.since, badgeSince: m.badgeSince, twitchGrantedAt: m.twitchGrantedAt,
+      grantEvent: m.grantEvent && { at: m.grantEvent.at, kind: m.grantEvent.kind, icon: m.grantEvent.icon, text: m.grantEvent.text, by: m.grantEvent.by === m.login ? 'владелец канала' : (m.grantEvent.by ? 'другой модератор' : null), error: m.grantEvent.error },
+      roleEvents: (m.logs?.roleEvents || []).map(e => ({ at: e.at, kind: e.kind, icon: e.icon, text: e.text })),
+      summary: m.summary && { error: m.summary.error, rows: m.summary.rows, listed: m.summary.listed, monthly: m.summary.monthly, truncated: m.summary.truncated,
+        bans: m.summary.bans, timeouts: m.summary.timeouts, warns: m.summary.warns, deleted: m.summary.deleted, ranges: m.summary.dbg },
+      journal: m.logs && { error: m.logs.error, pages: m.logs.pages, total: m.logs.total, mine: m.logs.mine, complete: m.logs.complete, oldest: m.logs.oldest, newest: m.logs.newest,
+        deleted: m.logs.deleted, timeouts: m.logs.timeouts, bans: m.logs.bans, warns: m.logs.warns, timeoutUsers: m.logs.tUsers?.length, banUsers: m.logs.bUsers?.length,
+        windows: m.logs.windows?.length, ...m.logs.dbg } })),
+    streaks: s.channels.filter(c => c.streak || c.sharedStreak || c.streakChecked).map(c => ({ login: c.login, current: c.streak || null, checked: !!c.streakChecked, shared: c.sharedStreak || null, shown: streakOf(c) })),
+    logs: { scanned: s.channels.filter(c => c.scanned).length, withMessages: s.channels.filter(c => c.messages > 0).length,
+      failed: s.channels.filter(c => c.failedMonths?.length || c.listFailed).map(c => ({ login: c.login, listFailed: !!c.listFailed, months: c.failedMonths })), hosts: hostHealth }
+  };
+}
+function reveal() {
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('show'); io.unobserve(e.target); } }), { threshold: .08 });
+  document.querySelectorAll('.slide:not(.show)').forEach(el => io.observe(el));
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+  document.querySelectorAll('.panel').forEach(x => x.classList.toggle('active', x.id === 'panel-' + t.dataset.tab));
+  reveal();
+}));
+
+// ---------- встроенный код для twitch.tv: закладка, консоль, userscript ----------
+const asciiJs = t => t.replace(/[^\x20-\x7e]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+const FRAME_JS = `const id='recap26-frame';document.getElementById(id)?.remove();const f=document.createElement('iframe');f.id=id;` +
+  `f.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:2147483647;background:#0b0418';f.srcdoc=h;document.body.appendChild(f)`;
+const NOT_TWITCH_JS = `if(!/(^|\\.)twitch\\.tv$/.test(location.hostname)){alert('${asciiJs('Открой twitch.tv и запусти Recap 2026 там')}');return}`;
+function overlayCode() { return `(()=>{const h=${JSON.stringify(PAGE_HTML)};${FRAME_JS}})()`; }
+async function deflateB64(text) {
+  const buf = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+// один и тот же код для консоли и закладки: страница сжата (deflate) и распаковывается на twitch.tv
+async function buildLoader() {
+  try {
+    const b64 = await deflateB64(PAGE_HTML);
+    return `void (async()=>{${NOT_TWITCH_JS}const h=await new Response(new Blob([Uint8Array.from(atob('${b64}'),c=>c.charCodeAt(0))]).stream()` +
+      `.pipeThrough(new DecompressionStream('deflate-raw'))).text();${FRAME_JS}})();`;
+  } catch {   // очень старый браузер без CompressionStream — без сжатия
+    return `void (()=>{${NOT_TWITCH_JS}const h=${JSON.stringify(PAGE_HTML)};${FRAME_JS}})();`;
+  }
+}
+const toBookmarklet = code => 'javascript:' + encodeURI(code).replace(/#/g, '%23');
+function userscript() {
+  return `// ==UserScript==
+// @name         Мой Recap ${YEAR} (неофициальный)
+// @namespace    recap26.local
+// @version      ${APP_VERSION}
+// @description  Кнопка «Recap ${YEAR}» на twitch.tv: часы просмотра, сообщения, смайлы и модерация за год
+// @match        https://www.twitch.tv/*
+// @grant        none
+// @run-at       document-idle
+// ==/UserScript==
+(function () {
+  const open = () => ${overlayCode()};
+  const b = document.createElement('button');
+  b.textContent = 'Recap ${YEAR} v${APP_VERSION}';
+  b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:2147483646;background:#9147ff;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px system-ui;cursor:pointer;box-shadow:0 6px 24px #0008';
+  b.onclick = open;
+  document.body.appendChild(b);
+})();
+`;
+}
+function download(name, text) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/javascript' })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+let loaderReady = null;
+function setupEmbeddedCode() {
+  loaderReady = buildLoader();
+  loaderReady.then(code => {
+    $('#bmLink').href = toBookmarklet(code);
+    $('#bmLink').textContent = `⭐ Recap ${YEAR} v${APP_VERSION}`;     // версия попадёт в название закладки
+    $('#snippetBox').value = code;
+    $('#codeSize').textContent = `(${fmt(code.length / 1024)} КБ, внутри — эта страница целиком)`;
+  });
+}
+$('#bmLink').addEventListener('click', e => {
+  e.preventDefault();
+  $('#copyStatus').textContent = 'Эту кнопку нужно перетащить на панель закладок, а нажимать уже на twitch.tv.';
+});
+$('#copySnippet').addEventListener('click', async () => {
+  const code = await loaderReady;
+  try { await navigator.clipboard.writeText(code); $('#copyStatus').textContent = '✓ скопировано, вставь в консоль на twitch.tv'; }
+  catch { const t = document.createElement('textarea'); t.value = code; document.body.appendChild(t); t.select();
+    const ok = document.execCommand('copy'); t.remove(); $('#copyStatus').textContent = ok ? '✓ скопировано' : 'Не удалось скопировать, скачиваю файл…'; if (!ok) download('recap2026-console.js', code); }
+});
+$('#snippetBox').addEventListener('focus', e => e.target.select());
+$('#dlUserscript').addEventListener('click', () => download('recap2026.user.js', userscript()));
+
+// ---------- старт ----------
+(function init() {
+  $('#ver').textContent = 'v' + APP_VERSION;
+  if (Object.keys(watch).length) $('#gdprStatus').textContent = `✓ загружено ранее: ${fmtH(Object.values(watch).reduce((a, b) => a + b, 0) / 60)} ч`;
+  const f = store.get('form', {});
+  $('#channels').value = f.channels || '';
+  if (!ON_TWITCH) setupEmbeddedCode();
+  if (ON_TWITCH) {
+    document.body.classList.add('on-twitch');
+    $('#cta').style.display = 'none';
+    if (AUTH) { $('#publicBlock').style.display = 'none'; $('#twitchBlock').style.display = 'block'; collectTwitch(); return; }
+    $('#heroText').textContent = 'В этом браузере нет входа в аккаунт Twitch. Войди в аккаунт и запусти код ещё раз или введи ник для режима без входа.';
+  }
+  const q = new URLSearchParams(location.search);
+  $('#login').value = q.get('login') || f.login || '';
+  const last = store.get('last', null);
+  if (last && last.me && last.me.login === $('#login').value.toLowerCase()) { state = last; render(); }
+})();
+</script>
+</body>
+</html>
