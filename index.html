@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Мой Recap 2026</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
   :root{
     --bg:#0b0418; --violet:#9147ff; --violet-2:#bf94ff; --pink:#ff4fd8; --ink:#f4efff;
@@ -113,6 +112,18 @@
   /* фиксированные колонки — сообщения под сообщениями, часы под часами, стрик под стриком */
   .rank li{grid-template-columns:44px 56px minmax(0,1fr) 185px 260px}
   .rank.one li{grid-template-columns:44px 56px minmax(0,1fr) 260px}
+  .clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-top:10px}
+  .clip{display:block;background:#0d0520aa;border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;color:inherit;transition:transform .15s}
+  .clip:hover{transform:translateY(-2px);border-color:#bf94ff77}
+  .clip img,.clip .noimg{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#2a1458}
+  .clip .ct{padding:9px 11px 3px;font-weight:650;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .clip .cm{padding:0 11px 11px;font-size:12px;color:var(--muted)}
+  .h3{font-size:19px;margin:20px 0 6px;display:flex;align-items:center;gap:8px}
+  .share-wrap{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:20px;align-items:start}
+  .share-img{width:100%;border-radius:16px;border:1px solid var(--line);background:#12052b;aspect-ratio:4/5;display:block}
+  .share-btns{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+  .share-text{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.5;color:#e6dcff;background:#0d0520aa;border:1px solid var(--line);border-radius:12px;padding:12px;margin:0}
+  @media (max-width:760px){.share-wrap{grid-template-columns:1fr}}
   .rank.three li{grid-template-columns:44px 56px minmax(0,1fr) 185px 150px 250px}
   .stat > span{display:block;line-height:1.45}
   .stat b .fire{font-size:.9em}
@@ -273,10 +284,13 @@ const PAGE_HTML = (() => {
   return '<!DOCTYPE html>\n' + c.outerHTML;
 })();
 const YEAR = 2026;
-const APP_VERSION = '1.7';                                  // видна в шапке и в названии закладки
+const APP_VERSION = '2.0';                                  // видна в шапке и в названии закладки
 const Y_START = new Date(Date.UTC(YEAR, 0, 1)).toISOString();
 const Y_END = new Date(Math.min(Date.now(), Date.UTC(YEAR + 1, 0, 1))).toISOString();
 const ON_TWITCH = self.origin === 'https://www.twitch.tv';
+// адрес страницы на хостинге: сама страница (http/https) или метка, вшитая в закладку при её создании
+const HOST_URL = (!ON_TWITCH && /^https?:$/.test(location.protocol)) ? location.origin + location.pathname
+  : (document.querySelector('meta[name="recap-host"]')?.content || null);
 const LOG_HOSTS = ['https://bestlogs.lurkology.com', 'https://logs.ivr.fi'];
 const CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko';      // публичный client-id веб-сайта Twitch
 const MAX_LOG_CHANNELS = 150;                             // сколько каналов проверять в логах
@@ -346,7 +360,7 @@ async function ivrUsers(logins) {
 // ---------- Twitch GQL (только в режиме Twitch, сессия пользователя) ----------
 const Q = {
   ME: 'query Me { currentUser { id login displayName profileImageURL(width: 300) } }',
-  RECAP: 'query Recap($id: ID!) { annualRecap(channelID: $id, options: {year: YEAR_2026}) { error viewerRecap { ... on ViewerRecap2026 { totalHoursWatched distinctDaysWatched totalChatsSent totalSubsGifted topCategoriesWatched { category { id displayName avatarURL(width: 144, height: 192) } } topViewedChannels { totalHoursWatched totalChatsSent totalChannelPointsEarned channel { id displayName owner { id login displayName profileImageURL(width: 150) } } } topEmotes { emote { id text } timesUsed } } } } }',
+  RECAP: 'query Recap($id: ID!) { annualRecap(channelID: $id, options: {year: YEAR_2026}) { error viewerRecap { ... on ViewerRecap2026 { totalHoursWatched distinctDaysWatched totalChatsSent totalSubsGifted totalClipsCreated clipsCreated { slug title viewCount url createdAt thumbnailURL(width: 480, height: 272) broadcaster { login displayName } } topClipCreated { slug title viewCount url createdAt thumbnailURL(width: 480, height: 272) broadcaster { login displayName } } topCategoriesWatched { category { id displayName avatarURL(width: 144, height: 192) } } topViewedChannels { totalHoursWatched totalChatsSent totalChannelPointsEarned totalChannelPointsSpent channel { id displayName owner { id login displayName profileImageURL(width: 150) } } } topEmotes { emote { id text } timesUsed } } } } }',
   RECAP_MIN: 'query RecapMin($id: ID!) { annualRecap(channelID: $id, options: {year: YEAR_2026}) { error viewerRecap { ... on ViewerRecap2026 { totalHoursWatched distinctDaysWatched totalChatsSent topViewedChannels { channel { id displayName owner { id login profileImageURL(width: 150) } } } topEmotes { emote { id text } timesUsed } } } } }',
   MODCH: 'query ModCh($cursor: Cursor) { moderatedChannels(first: 100, after: $cursor) { edges { cursor node { id login displayName profileImageURL(width: 70) } } pageInfo { hasNextPage } } }',
   FOLLOWS: 'query Follows($cursor: Cursor) { currentUser { id follows(first: 100, after: $cursor, order: DESC) { edges { cursor node { id login displayName profileImageURL(width: 70) } } pageInfo { hasNextPage } } } }',
@@ -365,7 +379,8 @@ async function getIntegrity() {
   } catch { return null; }
 }
 async function gql(query, variables = {}, attempt = 0) {
-  const headers = { 'Client-Id': CLIENT_ID, 'Content-Type': 'text/plain;charset=UTF-8', Authorization: 'OAuth ' + AUTH };
+  const headers = { 'Client-Id': CLIENT_ID, 'Content-Type': 'text/plain;charset=UTF-8' };
+  if (AUTH) headers.Authorization = 'OAuth ' + AUTH;                       // без входа — только публичные данные
   const dev = cookie('unique_id'); if (dev) headers['X-Device-Id'] = dev;
   if (INTEGRITY) headers['Client-Integrity'] = INTEGRITY;
   let r;
@@ -392,6 +407,12 @@ async function gqlPages(query, vars, pick, maxPages) {
   }
   return items;
 }
+const numOrNull = x => (x == null || x === '' || isNaN(+x)) ? null : +x;     // Twitch отдаёт баллы строкой
+function normClip(c) {
+  return { slug: c.slug, title: c.title || '', views: c.viewCount || 0, url: c.url || `https://clips.twitch.tv/${c.slug}`, at: c.createdAt,
+           thumb: c.thumbnailURL || null, channel: c.broadcaster?.displayName || c.broadcaster?.login || '', channelLogin: c.broadcaster?.login || '',
+           by: c.curator?.login || null };
+}
 async function fetchRecap(id) {
   let r = await gql(Q.RECAP, { id }), ar = r.data?.annualRecap;
   if (!ar?.viewerRecap) { const r2 = await gql(Q.RECAP_MIN, { id }); if (r2.data?.annualRecap) { ar = r2.data.annualRecap; r = r2; } }
@@ -400,10 +421,13 @@ async function fetchRecap(id) {
   if (!v || v.totalHoursWatched === undefined) return { error: ar.error || 'Recap 2026 для аккаунта пуст' };
   return {
     totalHours: v.totalHoursWatched ?? null, days: v.distinctDaysWatched ?? null, chats: v.totalChatsSent ?? null, subsGifted: v.totalSubsGifted ?? null,
+    clipsTotal: v.totalClipsCreated ?? null,
+    clips: [...(v.clipsCreated || []), v.topClipCreated].filter(c => c?.slug).filter((c, i, a) => a.findIndex(x => x.slug === c.slug) === i).map(normClip),
     top: (v.topViewedChannels || []).filter(t => t?.channel).map(t => ({
       login: (t.channel.owner?.login || '').toLowerCase(), id: t.channel.owner?.id || t.channel.id,
       displayName: t.channel.displayName || t.channel.owner?.displayName, avatar: t.channel.owner?.profileImageURL,
-      hours: t.totalHoursWatched ?? null, chats: t.totalChatsSent ?? null, points: t.totalChannelPointsEarned ?? null })),
+      hours: t.totalHoursWatched ?? null, chats: t.totalChatsSent ?? null,
+      earned: numOrNull(t.totalChannelPointsEarned), spent: numOrNull(t.totalChannelPointsSpent) })),
     emotes: (v.topEmotes || []).filter(e => e?.emote).map(e => ({ id: e.emote.id, name: e.emote.text, count: e.timesUsed })),
     categories: (v.topCategoriesWatched || []).map(c => c?.category).filter(Boolean).map(c => ({ name: c.displayName, img: c.avatarURL }))
   };
@@ -604,10 +628,21 @@ async function get7tvSet(twitchId) {
 }
 // в старых импортированных логах (примерно до конца 2018) теги восстановлены без значков: пустые значки там ничего не значат
 const informative = t => !!(t && (t.id || t.mod !== undefined || t.badges));
+// встроенные награды за баллы, которые видны в чате (msg-id сообщения → тип награды)
+const AUTO_BY_MSGID = { 'highlighted-message': 'SEND_HIGHLIGHTED_MESSAGE', 'skip-subs-mode-message': 'SINGLE_MESSAGE_BYPASS_SUB_MODE',
+                        'gigantified-emote-message': 'SEND_GIGANTIFIED_EMOTE', 'animated-message': 'SEND_ANIMATED_MESSAGE' };
 function analyze(msgs, seven, sevenGlobal, twitchAgg, sevenAgg) {
   let count = 0, sawMod = false, firstModAt = null, firstMsgAt = null, streak = null;
+  const rewards = {}, autoRewards = {}, giftsReceived = []; let giftsGiven = 0;
   for (const m of msgs) {
-    const tg = m.tags || {};
+    const tg = m.tags || {}, mid = tg['msg-id'], thisYear = String(m.timestamp || '').startsWith(String(YEAR));
+    // подаренная тобой сабка (USERNOTICE subgift; массовый подарок тоже приходит набором subgift — submysterygift не считаем, чтобы не задвоить)
+    if (mid === 'subgift') { if (thisYear) giftsGiven++; continue; }
+    // полученная в подарок сабка, которую ты опубликовал(а) в чат: sub/resub с msg-param-was-gifted=true
+    if ((mid === 'sub' || mid === 'resub') && tg['msg-param-was-gifted'] === 'true') {
+      if (thisYear) giftsReceived.push({ at: m.timestamp, gifter: tg['msg-param-gifter-login'] || (tg['msg-param-anon-gift'] === 'true' ? 'аноним' : null), src: 'logs' });
+      continue;
+    }
     // стрик, опубликованный в чат: USERNOTICE viewermilestone / watch-streak
     if (tg['msg-id'] === 'viewermilestone' && tg['msg-param-category'] === 'watch-streak') {
       const v = +tg['msg-param-value']; if (v && (!streak || m.timestamp > streak.at)) streak = { value: v, at: m.timestamp };
@@ -619,6 +654,8 @@ function analyze(msgs, seven, sevenGlobal, twitchAgg, sevenAgg) {
     const tags = tg, text = m.text || '', cps = Array.from(text), twitchNames = new Set();
     if (informative(tags) && (!firstMsgAt || m.timestamp < firstMsgAt)) firstMsgAt = m.timestamp;
     if (/(^|,)moderator\//.test(tags.badges || '')) { sawMod = true; if (!firstModAt || m.timestamp < firstModAt) firstModAt = m.timestamp; }
+    if (tags['custom-reward-id']) rewards[tags['custom-reward-id']] = (rewards[tags['custom-reward-id']] || 0) + 1;   // награда с текстом
+    if (AUTO_BY_MSGID[tags['msg-id']]) autoRewards[AUTO_BY_MSGID[tags['msg-id']]] = (autoRewards[AUTO_BY_MSGID[tags['msg-id']]] || 0) + 1;
     if (tags.emotes) for (const part of tags.emotes.split('/')) {
       const [id, ranges] = part.split(':'); if (!id || !ranges) continue;
       for (const r of ranges.split(',')) {
@@ -633,9 +670,15 @@ function analyze(msgs, seven, sevenGlobal, twitchAgg, sevenAgg) {
       (sevenAgg[e.id] ||= { id: e.id, name: e.name, count: 0 }).count++;
     }
   }
-  return { count, sawMod, firstModAt, firstMsgAt, streak };
+  return { count, sawMod, firstModAt, firstMsgAt, streak, rewards, autoRewards, giftsGiven, giftsReceived };
 }
 function mergeAnalysis(c, a, add) {
+  if (!add) { c.rewards = {}; c.autoRewards = {}; c.giftsGiven = 0; c.giftsReceived = []; }
+  c.rewards ||= {}; c.autoRewards ||= {}; c.giftsReceived ||= [];
+  for (const [k, v] of Object.entries(a.rewards || {})) c.rewards[k] = (c.rewards[k] || 0) + v;
+  for (const [k, v] of Object.entries(a.autoRewards || {})) c.autoRewards[k] = (c.autoRewards[k] || 0) + v;
+  c.giftsGiven = (c.giftsGiven || 0) + (a.giftsGiven || 0);
+  c.giftsReceived.push(...(a.giftsReceived || []));
   c.messages = (add ? c.messages || 0 : 0) + a.count;
   c.sawMod = (add && c.sawMod) || a.sawMod;
   if (a.firstModAt && (!c.firstModAt || a.firstModAt < c.firstModAt)) c.firstModAt = a.firstModAt;
@@ -671,24 +714,168 @@ async function modSinceFor(ch, c, me) {
   } catch {}
   if (ON_TWITCH && AUTH && ch.id && ch.badgeSince?.at) { try { ch.grantEvent = await findGrantEvent(ch, me.id, ch.badgeSince.at); } catch {} }
 }
-// текущий стрик просмотров (режим Twitch): channel.self.watchStreakMilestone, пачками по 15 каналов
-async function fetchStreaks(chs) {
+// по каналам пачками по 15: стрик просмотров и баланс баллов (только со входом), стоимость наград канала (публично)
+async function fetchChannelExtras(chs) {
   const list = chs.filter(c => /^\d+$/.test(c.id || ''));
+  const self = AUTH ? 'self { communityPoints { balance } watchStreakMilestone { state expiresAt watchStreakMilestone { value category shareStatus } missedStreams { state expiresAt } } } ' : '';
   for (let i = 0; i < list.length; i += 15) {
     const part = list.slice(i, i + 15);
-    const q = 'query Streaks { ' + part.map((c, k) => `c${k}: channel(id: "${c.id}") { id self { watchStreakMilestone { state expiresAt watchStreakMilestone { value category shareStatus } missedStreams { state expiresAt } } } }`).join(' ') + ' }';
+    const q = 'query ChannelExtras { ' + part.map((c, k) => `c${k}: channel(id: "${c.id}") { id ${self}communityPointsSettings { isEnabled customRewards { id cost title } automaticRewards { type cost defaultCost } } }`).join(' ') + ' }';
     const { data, errors } = await gql(q);
-    if (!data) { log('⚠ стрики: ' + (errText(errors) || 'нет данных')); continue; }
+    if (!data) { log('⚠ данные каналов: ' + (errText(errors) || 'нет данных')); continue; }
     part.forEach((c, k) => {
-      if (!data['c' + k]) return;
+      const d = data['c' + k]; if (!d) return;
+      const st = d.communityPointsSettings;
+      if (st) {
+        c.pointsEnabled = !!st.isEnabled;
+        c.rewardCosts = Object.fromEntries((st.customRewards || []).map(r => [r.id, { cost: r.cost, title: r.title }]));
+        c.autoCosts = Object.fromEntries((st.automaticRewards || []).map(r => [r.type, r.cost ?? r.defaultCost ?? null]));
+      }
+      if (!AUTH) return;
       c.streakChecked = true;
-      const w = data['c' + k].self?.watchStreakMilestone; if (!w) return;
+      if (isNum(d.self?.communityPoints?.balance)) c.balance = d.self.communityPoints.balance;
+      const w = d.self?.watchStreakMilestone; if (!w) return;
       const susp = (w.missedStreams || []).filter(x => x.state === 'SUSPENDED');
       c.streak = { value: isNum(w.watchStreakMilestone?.value) ? w.watchStreakMilestone.value : null, state: w.state || null,
                    recoverBy: susp.map(x => x.expiresAt).filter(Boolean).sort()[0] || w.expiresAt || null, missed: susp.length,
                    milestone: !!w.watchStreakMilestone, shareStatus: w.watchStreakMilestone?.shareStatus || null };
     });
   }
+}
+// потрачено баллов: награды из логов × текущая стоимость (награды без текста в чат не попадают — это нижняя граница)
+function pointsSpent(c) {
+  let sum = 0, cnt = 0, unknown = 0;
+  for (const [id, n] of Object.entries(c.rewards || {})) { cnt += n; const r = c.rewardCosts?.[id]; if (r && isNum(r.cost)) sum += r.cost * n; else unknown += n; }
+  for (const [t, n] of Object.entries(c.autoRewards || {})) { cnt += n; const cost = c.autoCosts?.[t]; if (isNum(cost)) sum += cost * n; else unknown += n; }
+  return cnt ? { sum, cnt, unknown } : null;
+}
+// подписки, полученные в подарок (действующие сейчас): currentUser.subscriptionBenefits(filter: GIFT)
+async function fetchGiftSubs() {
+  const { data, errors } = await gql('query Gifts { currentUser { subscriptionBenefits(first: 100, criteria: {filter: GIFT}) { edges { node { id tier endsAt purchasedWithPrime user { login displayName profileImageURL(width: 70) } gift { isGift giftDate gifter { login displayName } } } } } } }');
+  const edges = data?.currentUser?.subscriptionBenefits?.edges;
+  if (!edges) throw new Error(errText(errors) || 'нет данных');
+  return edges.map(e => e?.node).filter(n => n?.gift?.isGift).map(n => ({
+    channel: n.user?.displayName || n.user?.login || '', channelLogin: (n.user?.login || '').toLowerCase(), avatar: n.user?.profileImageURL || null,
+    gifter: n.gift.gifter?.displayName || n.gift.gifter?.login || 'аноним', at: n.gift.giftDate || null, endsAt: n.endsAt || null, tier: n.tier || null, src: 'twitch' }));
+}
+// ===== истёкшие подписки: были ли они подарками =====
+// Twitch отдаёт список истёкших подписок (канал, начало, конец), но не говорит, подарок ли это.
+// Подарок виден в логах чата канала: событие subgift с твоим ID в получателях — ищем его в днях около начала подписки.
+async function fetchExpiredSubs() {
+  const items = []; let cursor = null;
+  for (let i = 0; i < 5; i++) {
+    const { data, errors } = await gql('query Expired($cursor: Cursor) { currentUser { expiredSubscriptions(first: 100, after: $cursor) { edges { cursor node { id channelOwner { id login displayName profileImageURL(width: 70) } tenure { months start end } product { tier } } } pageInfo { hasNextPage } } } }', { cursor });
+    const conn = data?.currentUser?.expiredSubscriptions;
+    if (!conn) { if (!items.length) throw new Error(errText(errors) || 'нет данных'); break; }
+    for (const e of conn.edges || []) if (e?.node?.channelOwner?.login) items.push(e.node);
+    if (!conn.pageInfo?.hasNextPage) break;
+    cursor = conn.edges?.at(-1)?.cursor; if (!cursor) break;
+  }
+  return items.map(n => ({ channel: n.channelOwner.displayName || n.channelOwner.login, channelLogin: n.channelOwner.login.toLowerCase(),
+    avatar: n.channelOwner.profileImageURL || null, start: n.tenure?.start || null, end: n.tenure?.end || null, months: n.tenure?.months ?? null, tier: n.product?.tier || null }));
+}
+// дни для поиска: начало подписки ±1 день; если начала нет или оно далеко — ещё «конец минус месяц» ±1 день
+function giftSearchDays(x) {
+  const days = [];
+  const add = t => { if (isNaN(t)) return; for (const k of [0, -1, 1]) { const d = new Date(t + k * 864e5), key = d.toISOString().slice(0, 10); if (!days.some(z => z.key === key)) days.push({ key, d }); } };
+  if (x.start) add(Date.parse(x.start));
+  if (x.end) { const e = new Date(x.end), m1 = Date.UTC(e.getUTCFullYear(), e.getUTCMonth() - 1, e.getUTCDate(), e.getUTCHours(), e.getUTCMinutes());
+    if (!x.start || Math.abs(m1 - Date.parse(x.start)) > 2 * 864e5) add(m1); }
+  return days;
+}
+function ircTags(line) {
+  const o = {}, sp = line.indexOf(' ');
+  for (const kv of line.slice(1, sp > 0 ? sp : undefined).split(';')) { const i = kv.indexOf('='); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1).replace(/\\s/g, ' ').replace(/\\:/g, ';'); }
+  return o;
+}
+let expiredBytes = 0;
+const EXPIRED_BUDGET = 700 * 1048576;                     // не больше ~700 МБ логов за один проход
+async function scanDayForGift(host, channel, d, me) {
+  const url = `${host}/channel/${channel}/${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()}?raw`;
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 180000);
+  const reId = new RegExp(`msg-param-recipient-id=${me.id}[; ]`), reLogin = new RegExp(`msg-param-recipient-user-name=${me.login}[; ]`, 'i');
+  const mystery = [];
+  const check = line => {
+    if (line.includes('msg-id=submysterygift')) { mystery.push(line); if (mystery.length > 40) mystery.shift(); return null; }
+    if (!line.includes('msg-id=subgift') || !(reId.test(line) || reLogin.test(line))) return null;
+    const t = ircTags(line), ts = +t['tmi-sent-ts'];
+    const mass = !!t['msg-param-community-gift-id'] || mystery.some(l => { const m = ircTags(l); return m.login === t.login && Math.abs(+m['tmi-sent-ts'] - ts) < 10 * 60e3; });
+    return { at: new Date(ts).toISOString(), gifter: t['display-name'] || t.login || '—', gifterLogin: t.login || null, months: +t['msg-param-gift-months'] || 1, mass, anon: t.login === 'ananonymousgifter' };
+  };
+  try {
+    const r = await fetch(url, { signal: ctl.signal });
+    if (r.status === 404) return { ok: true, found: null };
+    if (!r.ok || !r.body) return { ok: false, error: 'HTTP ' + r.status };
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    for (;;) {                                            // читаем потоком и останавливаемся, как только нашли подарок
+      const { value, done } = await reader.read();
+      if (done) break;
+      expiredBytes += value.length;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) { const f = check(buf.slice(0, nl)); buf = buf.slice(nl + 1); if (f) { ctl.abort(); return { ok: true, found: f }; } }
+    }
+    return { ok: true, found: buf ? check(buf) : null };
+  } catch (e) { return { ok: false, error: e.name === 'AbortError' ? 'таймаут' : e.message }; }
+  finally { clearTimeout(timer); }
+}
+async function checkExpiredGift(x, me) {
+  x.checkedDays = 0; x.hadErrors = false;
+  for (const { d } of giftSearchDays(x)) {
+    if (expiredBytes > EXPIRED_BUDGET) { x.status = 'limit'; return; }
+    let res = null;
+    for (const host of LOG_HOSTS) { if (hostDown(host)) continue; res = await scanDayForGift(host, x.channelLogin, d, me); if (res.ok) break; }
+    x.checkedDays++;
+    if (res?.found) { x.gift = res.found; x.status = 'gift'; return; }
+    if (!res?.ok) x.hadErrors = true;
+  }
+  x.status = x.hadErrors ? 'error' : 'nogift';
+}
+let expiredRunning = false;
+async function runExpiredGiftCheck(continueOnly = false) {
+  const s = state; if (!s || s.mode !== 'twitch' || !AUTH || expiredRunning) return;
+  expiredRunning = true;
+  try {
+    if (!continueOnly || !s.expired?.items) {
+      s.expired = { status: 'loading', items: [] }; refreshSubsSlide();
+      let list;
+      try { list = await fetchExpiredSubs(); } catch (e) { s.expired = { status: 'error', error: e.message, items: [] }; refreshSubsSlide(); return; }
+      const giftYear = x => new Date(x.start ? Date.parse(x.start) : (x.end ? Date.parse(x.end) - 30 * 864e5 : NaN)).getUTCFullYear();
+      const items = list.filter(x => giftYear(x) === YEAR).sort((a, b) => ((b.end || '') > (a.end || '') ? 1 : -1));
+      s.expired = { status: 'checking', items, total: list.length };
+      log(`🎁 истёкших подписок с началом в ${YEAR}: ${items.length} — ищу в логах каналов, какие из них были подарками`);
+    } else { s.expired.status = 'checking'; expiredBytes = 0; }
+    refreshSubsSlide();
+    const todo = s.expired.items.filter(x => !x.status || x.status === 'limit' || x.status === 'error');
+    await pool(todo, 2, async x => { x.status = 'checking'; await checkExpiredGift(x, s.me); refreshSubsSlide(); });
+    s.expired.status = 'done';
+    const g = s.expired.items.filter(x => x.status === 'gift').length;
+    log(`🎁 истёкшие подписки: подарков найдено ${g} из ${s.expired.items.length}`);
+  } finally { expiredRunning = false; refreshSubsSlide(); }
+}
+let subsRefreshTimer = null;
+function refreshSubsSlide() {                            // перерисовываем только слайд сабок, не чаще раза в 300 мс
+  clearTimeout(subsRefreshTimer);
+  subsRefreshTimer = setTimeout(() => {
+    const el = $('#subsSlide'); if (!el || !state) return;
+    el.outerHTML = subsSlide(state);
+    $('#subsSlide')?.classList.add('show');
+    bindSubsSlide();
+  }, 300);
+}
+function bindSubsSlide() {
+  $('#expiredGo')?.addEventListener('click', e => { e.target.disabled = true; runExpiredGiftCheck(!!state.expired?.items?.length); });
+}
+// лучшие клипы года твоих стримеров (публично): топ-100 клипов канала за всё время → созданные в этом году
+async function fetchTopClips(chs) {
+  const list = chs.filter(c => /^[a-z0-9_]{2,25}$/.test(c.login)).slice(0, 6);
+  if (!list.length) return [];
+  const q = 'query Clips { ' + list.map((c, k) => `c${k}: user(login: "${c.login}") { login clips(first: 100, criteria: {filter: ALL_TIME, sort: VIEWS_DESC}) { edges { node { slug title viewCount url createdAt thumbnailURL(width: 480, height: 272) broadcaster { login displayName } curator { login displayName } } } } }`).join(' ') + ' }';
+  const { data, errors } = await gql(q);
+  if (!data) throw new Error(errText(errors) || 'нет данных');
+  const out = [];
+  list.forEach((c, k) => { for (const e of data['c' + k]?.clips?.edges || []) if (e?.node && String(e.node.createdAt || '').startsWith(String(YEAR))) out.push(normClip(e.node)); });
+  return out.sort((a, b) => b.views - a.views);
 }
 async function scanChatLogs(list, login) {
   const sevenGlobal = await get7tvSet('global');
@@ -866,21 +1053,30 @@ async function collectTwitch() {
     const [emotes] = await Promise.all([scanChatLogs(scanList, me.login), modTask]);
     log('📅 ищу дату назначения модератором и стрики просмотров…');
     await pool(mods, 2, ch => modSinceFor(ch, reg.get(ch.login), me));             // ошибки этих шагов не должны ломать весь отчёт
-    try { await fetchStreaks(reg.all().filter(c => c.tags.includes('top') || c.tags.includes('mod') || c.messages > 0).slice(0, 90)); }
-    catch (e) { log('⚠ стрики просмотров: ' + e.message); }
+    try { await fetchChannelExtras(reg.all().filter(c => c.tags.includes('top') || c.tags.includes('mod') || c.messages > 0).slice(0, 90)); }
+    catch (e) { log('⚠ стрики и баллы: ' + e.message); }
+    let giftSubs = null;
+    try { giftSubs = await fetchGiftSubs(); log(`🎁 подписок-подарков сейчас: ${giftSubs.length}`); } catch (e) { log('⚠ подписки-подарки: ' + e.message); }
+    const chClips = [];                                   // свои клипы со входом даёт Recap — клипы каналов не нужны
     const withStreak = reg.all().filter(c => isNum(c.streak?.value)).length;
     log(`🔥 стрики: ${withStreak ? 'найдено на ' + withStreak + ' ' + plural(withStreak, 'канале', 'каналах', 'каналах') : 'Twitch не вернул активных стриков'}`);
     for (const ch of mods) if (ch.badgeSince) log(`📅 ${ch.login}: первый значок модератора ${ch.badgeSince.at.slice(0, 10)}` + (ch.twitchGrantedAt ? `, в списке Twitch с ${ch.twitchGrantedAt.slice(0, 10)}` : '') + (ch.grantEvent?.at ? `, назначение в журнале: ${ch.grantEvent.by || '—'}` : ''));
 
     state = { mode: 'twitch', at: new Date().toISOString(), me, recap: recap.error ? null : recap, recapError: recap.error || null,
-              channels: reg.all(), emotes, mods,
+              channels: reg.all(), emotes, mods, giftSubs, clips: buildClips(recap.error ? null : recap, chClips, me.login),
               modAccess: !!modEdges || mods.some(m => (m.summary && !m.summary.error) || m.logs?.pages) };
     prog.done = prog.total; prog.paint();
     render();
+    runExpiredGiftCheck();                                // истёкшие подписки проверяются в фоне, слайд сабок обновится сам
   } catch (e) {
     log('❌ ' + e.message);
     if (!state) { $('#publicBlock').style.display = 'block'; $('#heroText').textContent = 'Не получилось прочитать аккаунт Twitch. Можно собрать данные по нику без входа.'; }
   } finally { $('#regoTwitch').disabled = false; }
+}
+// клипы: твои (Recap или где ты автор клипа среди лучших клипов каналов) и лучшие клипы года твоих стримеров
+function buildClips(recap, chClips, login) {
+  const mine = [...(recap?.clips || []), ...chClips.filter(c => c.by === login)].filter((c, i, a) => a.findIndex(x => x.slug === c.slug) === i).sort((a, b) => b.views - a.views);
+  return { mine: mine.slice(0, 5), mineTotal: recap?.clipsTotal ?? mine.length };
 }
 async function fillIds(reg) {
   const need = reg.all().filter(c => !c.id || !c.avatar).map(c => c.login);
@@ -918,7 +1114,11 @@ async function collectPublic() {
     const mods = rMods.map(x => ({ ...reg.get(x.login.toLowerCase()), since: since[x.login.toLowerCase()] }));
     const emotes = await scanChatLogs(scanOrder(reg.all().filter(c => c.login !== login)), login);
     await pool(mods, 2, ch => modSinceFor(ch, reg.get(ch.login), me));
-    state = { mode: 'public', at: new Date().toISOString(), me, recap: null, recapError: null, channels: reg.all(), emotes, mods, modAccess: false };
+    try { await fetchChannelExtras(reg.all().filter(c => Object.keys(c.rewards || {}).length || Object.keys(c.autoRewards || {}).length)); } catch (e) { log('⚠ стоимость наград: ' + e.message); }
+    let chClips = [];
+    try { chClips = await fetchTopClips(reg.all().filter(c => c.messages > 0).sort((a, b) => b.messages - a.messages)); } catch (e) { log('⚠ клипы: ' + e.message); }
+    state = { mode: 'public', at: new Date().toISOString(), me, recap: null, recapError: null, channels: reg.all(), emotes, mods, modAccess: false,
+              giftSubs: null, clips: buildClips(null, chClips, login) };
     store.set('last', state);
     prog.done = prog.total; prog.paint();
     render();
@@ -957,6 +1157,30 @@ function minutesFromRows(header, rows, acc) {
   }
   return used;
 }
+// собственная распаковка zip средствами браузера (DecompressionStream) — без внешних библиотек и CDN
+async function unzipEntries(file, filter) {
+  const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer), dec = new TextDecoder();
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('файл не похож на zip-архив');
+  const count = dv.getUint16(eocd + 10, true); let off = dv.getUint32(eocd + 16, true);
+  if (off === 0xffffffff) throw new Error('архив больше 4 ГБ (zip64) — распакуй его и выбери CSV-файл');
+  const out = [];
+  for (let k = 0; k < count && dv.getUint32(off, true) === 0x02014b50; k++) {
+    const method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true),
+          nlen = dv.getUint16(off + 28, true), xlen = dv.getUint16(off + 30, true), clen = dv.getUint16(off + 32, true), lho = dv.getUint32(off + 42, true);
+    const name = dec.decode(buf.subarray(off + 46, off + 46 + nlen));
+    off += 46 + nlen + xlen + clen;
+    if (name.endsWith('/') || !filter(name) || csize === 0xffffffff) continue;
+    const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true), data = buf.subarray(start, start + csize);
+    let bytes;
+    if (method === 0) bytes = data;                                         // без сжатия
+    else if (method === 8) bytes = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    else continue;
+    out.push({ name, text: dec.decode(bytes) });
+  }
+  return out;
+}
 async function handleGdpr(files) {
   const acc = {}; let used = 0, scanned = 0;
   const handleText = (name, text) => {
@@ -970,8 +1194,7 @@ async function handleGdpr(files) {
   };
   for (const f of files) {
     if (/\.zip$/i.test(f.name)) {
-      const zip = await JSZip.loadAsync(f);
-      for (const z of Object.values(zip.files).filter(z => !z.dir && /minute.?watched|watch/i.test(z.name) && /\.(csv|json)$/i.test(z.name))) handleText(z.name.toLowerCase(), await z.async('string'));
+      for (const z of await unzipEntries(f, n => /minute.?watched|watch/i.test(n) && /\.(csv|json)$/i.test(n))) handleText(z.name.toLowerCase(), z.text);
     } else handleText(f.name.toLowerCase(), await f.text());
   }
   if (!used) { $('#gdprStatus').textContent = `Не нашёл событий просмотра за ${YEAR} (файлов: ${scanned}).`; return; }
@@ -1124,6 +1347,10 @@ function render() {
     </div>
   </div>
 
+  ${pointsSlide(s)}
+  ${subsSlide(s)}
+  ${clipsSlide(s)}
+
   ${s.recap?.categories?.length ? `<div class="slide">
     <span class="tag">Recap ${YEAR} · Категории</span>
     <h2>Любимые категории года ${SRC.recap}</h2>
@@ -1143,8 +1370,12 @@ function render() {
     ${(f => f.length ? `<div class="note">⚠ Не загрузились логи: ${f.map(c => esc(c.displayName || c.login) + (c.listFailed ? '' : ` (мес. ${c.failedMonths.join(', ')})`)).join(', ')}.
       Логгеры иногда временно не отвечают — попробуй ещё раз. <button class="btn ghost small" id="retryLogs">↻ Повторить</button></div>` : '')(s.channels.filter(c => c.listFailed || c.failedMonths?.length))}
     <div class="src">Собрано ${new Date(s.at).toLocaleString('ru-RU')}. Проверено каналов в логах: ${s.channels.filter(c => c.scanned).length}. Логгеры пишут не все каналы и не всегда с начала года.</div>
-  </div>`;
+  </div>
+
+  ${shareSlide(s)}`;
   $('#retryLogs')?.addEventListener('click', e => { e.target.disabled = true; e.target.textContent = 'загружаю…'; retryFailedLogs(); });
+  setupShare();
+  bindSubsSlide();
   renderMod();
   reveal();
 }
@@ -1172,6 +1403,288 @@ function streakSlide(s) {
         ${streakCell(c)}
       </li>`).join('')}</ol>` : `<div class="empty">${live ? 'Twitch не вернул активных стриков просмотра.' : 'В логах чата нет опубликованных вех стрика за ' + YEAR + ' год.'}</div>`}
   </div>`;
+}
+// ===== баллы канала =====
+const EARN_PER_HOUR = 120;                         // базовая ставка Twitch: 10 баллов за 5 минут просмотра (без сундуков, бонусов и множителей)
+function pointsRows(s) {
+  const rows = new Map();
+  for (const c of topChannels(s)) rows.set(c.login, c);
+  for (const c of s.channels) if (!rows.has(c.login) && (pointsSpent(c) || (isNum(c.balance) && c.balance > 0))) rows.set(c.login, { ...c, hours: watch[c.login] ? watch[c.login] / 60 : null });
+  return [...rows.values()].map(c => {
+    const sp = pointsSpent(c);
+    const rSpent = isNum(c.spent) && c.spent > 0 ? c.spent : null, rEarned = isNum(c.earned) && c.earned > 0 ? c.earned : null;
+    const est = !rEarned && isNum(c.hours) && c.hours > 0 && c.pointsEnabled !== false ? Math.round(c.hours * EARN_PER_HOUR) : null;
+    return { c, spent: rSpent ?? sp?.sum ?? null, spentExact: rSpent != null, cnt: sp?.cnt || 0, unknown: sp?.unknown || 0,
+             earned: rEarned ?? est, earnedExact: rEarned != null, balance: isNum(c.balance) ? c.balance : null };
+  }).filter(x => x.spent != null || x.earned != null || x.balance != null)
+    .sort((a, b) => (b.spent || 0) - (a.spent || 0) || (b.earned || 0) - (a.earned || 0) || (b.balance || 0) - (a.balance || 0));
+}
+function pointsSlide(s) {
+  const rows = pointsRows(s);
+  if (!rows.length) return '';
+  const totalSpent = rows.reduce((a, x) => a + (x.spent || 0), 0), totalCnt = rows.reduce((a, x) => a + x.cnt, 0);
+  const totalBal = s.channels.reduce((a, c) => a + (isNum(c.balance) ? c.balance : 0), 0);
+  const hrs = isNum(s.recap?.totalHours) ? s.recap.totalHours : (Object.values(watch).reduce((a, b) => a + b, 0) / 60 || null);
+  const live = s.mode === 'twitch';
+  return `<div class="slide">
+    <span class="tag">Recap ${YEAR} · Баллы канала</span>
+    <h2>Баллы канала 💎</h2>
+    <p class="sub">Потрачено — награды, которые попали в чат (с текстом и выделенные сообщения), по их текущей цене: награды без текста в чате не видны, поэтому это нижняя граница.
+      Заработано — оценка по часам просмотра: ${EARN_PER_HOUR} баллов в час, базовая ставка Twitch без сундуков, бонусов и множителей. Точной годовой суммы Twitch не отдаёт.${live ? ' Баланс — сколько баллов на канале у тебя сейчас.' : ''}</p>
+    <div class="kpis">
+      <div class="kpi"><b>≥ ${fmt(totalSpent)}</b><span>потрачено · ${fmt(totalCnt)} ${plural(totalCnt, 'награда', 'награды', 'наград')} ${SRC.logs}</span></div>
+      <div class="kpi"><b>${hrs ? '≈ ' + fmt(hrs * EARN_PER_HOUR) : '—'}</b><span>заработано за год (оценка по ${hrs ? fmtH(hrs) : '—'} ч)</span></div>
+      ${live ? `<div class="kpi"><b>${fmt(totalBal)}</b><span>баланс сейчас на всех каналах ${SRC.twitch}</span></div>` : ''}
+    </div>
+    <ol class="rank three" style="margin-top:16px">${rows.slice(0, 15).map((x, i) => `<li>
+        <div class="n">${i + 1}</div>${ava(x.c)}
+        <div class="name">${esc(x.c.displayName || x.c.login)}<small>twitch.tv/${esc(x.c.login)}</small></div>
+        <div class="stat"><b>${x.spent != null ? (x.spentExact ? '' : '≥ ') + fmt(x.spent) : '—'}</b><span>потрачено${x.cnt ? ' · ' + fmt(x.cnt) + ' ' + plural(x.cnt, 'награда', 'награды', 'наград') : ''}${x.unknown ? ` · цена ${x.unknown} неизв.` : ''}</span></div>
+        <div class="stat"><b>${x.earned != null ? (x.earnedExact ? '' : '≈ ') + fmt(x.earned) : '—'}</b><span>заработано ${x.earnedExact ? SRC.recap : x.earned != null ? '(оценка)' : ''}</span></div>
+        <div class="stat"><b>${x.balance != null ? fmt(x.balance) : '—'}</b><span>${live ? 'баланс сейчас ' + SRC.twitch : 'баланс — в режиме Twitch'}</span></div>
+      </li>`).join('')}</ol>
+  </div>`;
+}
+// ===== сабки =====
+function subsInfo(s) {
+  const giftedLogs = s.channels.reduce((a, c) => a + (c.giftsGiven || 0), 0);
+  const recapG = isNum(s.recap?.subsGifted) ? s.recap.subsGifted : null;
+  const received = [];
+  const dup = (login, at) => received.some(r => r.channelLogin === login && r.at && at && Math.abs(Date.parse(r.at) - Date.parse(at)) < 40 * 864e5);
+  for (const g of s.giftSubs || []) if (!g.at || String(g.at).startsWith(String(YEAR))) received.push({ ...g });
+  for (const x of s.expired?.items || []) if (x.status === 'gift' && x.gift && String(x.gift.at).startsWith(String(YEAR)) && !dup(x.channelLogin, x.gift.at))
+    received.push({ channel: x.channel, channelLogin: x.channelLogin, avatar: x.avatar, gifter: x.gift.gifter, at: x.gift.at, src: 'expired', mass: x.gift.mass, months: x.gift.months });
+  for (const c of s.channels) for (const g of c.giftsReceived || []) {      // опубликованные в чат — без повторов с уже найденными
+    if (dup(c.login, g.at)) continue;
+    received.push({ channel: c.displayName || c.login, channelLogin: c.login, avatar: c.avatar, gifter: g.gifter || '—', at: g.at, src: 'logs' });
+  }
+  received.sort((a, b) => ((b.at || '') > (a.at || '') ? 1 : -1));
+  return { gifted: recapG ?? giftedLogs, giftedSrc: recapG != null ? 'recap' : 'logs', perCh: s.channels.filter(c => c.giftsGiven > 0).sort((a, b) => b.giftsGiven - a.giftsGiven), received };
+}
+function subsSlide(s) {
+  const k = subsInfo(s), live = s.mode === 'twitch';
+  const avaOf = r => ({ avatar: r.avatar || s.channels.find(c => c.login === r.channelLogin)?.avatar });
+  const ex = s.expired;
+  const exCnt = st => (ex?.items || []).filter(x => x.status === st).length;
+  const exDone = (ex?.items || []).filter(x => x.status && x.status !== 'checking').length;
+  const exLine = !live ? '' : !ex ? `<div class="note">Истёкшие подписки ещё не проверены. <button class="btn ghost small" id="expiredGo">Проверить</button></div>`
+    : ex.status === 'loading' ? `<div class="note">⏳ Загружаю список истёкших подписок из Twitch…</div>`
+    : ex.status === 'error' ? `<div class="note">⚠ Twitch не отдал истёкшие подписки: ${esc(ex.error)}. <button class="btn ghost small" id="expiredGo">Повторить</button></div>`
+    : ex.status === 'checking' ? `<div class="note">⏳ Проверяю истёкшие подписки по логам каналов: ${exDone} из ${ex.items.length}, найдено подарков: ${exCnt('gift')} (загружено ${fmt(expiredBytes / 1048576)} МБ логов)…</div>`
+    : `<div class="note">Истёкших подписок с началом в ${YEAR}: <b>${ex.items.length}</b>. Подарками оказались <b>${exCnt('gift')}</b>${exCnt('nogift') ? `, без подарка в логах: ${exCnt('nogift')} (скорее всего, оплачены тобой)` : ''}.
+        ${exCnt('error') + exCnt('limit') ? `Не удалось проверить: ${exCnt('error') + exCnt('limit')}${exCnt('limit') ? ' (достигнут лимит загрузки логов)' : ''}. <button class="btn ghost small" id="expiredGo">Продолжить проверку</button>` : ''}
+        <br><span class="hint">Как ищется: Twitch отдаёт канал и дату начала истёкшей подписки, а в логах чата этого канала за соседние дни ищется событие подарка именно тебе. Если логгер не записывал канал в тот день, подарок не найдётся.</span></div>`;
+  return `<div class="slide" id="subsSlide">
+    <span class="tag">Recap ${YEAR} · Сабки</span>
+    <h2>Подарочные сабки 🎁</h2>
+    <p class="sub">Подарено — ${k.giftedSrc === 'recap' ? 'по официальному Recap Twitch' : 'по логам чата'}, по каналам — по логам чата.
+      Получено — ${live ? 'действующие подписки-подарки, истёкшие подписки, которые по логам чата оказались подарками, и' : ''} подаренные месяцы, которыми ты делился в чате (по логам).</p>
+    <div class="kpis">
+      <div class="kpi"><b>${fmt(k.gifted)}</b><span>${plural(k.gifted, 'сабка подарена', 'сабки подарено', 'сабок подарено')} ${SRC[k.giftedSrc]}</span></div>
+      <div class="kpi"><b>${fmt(k.received.length)}</b><span>${plural(k.received.length, 'сабка получена', 'сабки получено', 'сабок получено')} в подарок${k.received.some(r => r.mass) ? ` · из раздач: ${k.received.filter(r => r.mass).length}` : ''}</span></div>
+    </div>
+    ${k.perCh.length ? `<h3 class="h3">Подарено по каналам</h3><ol class="rank one">${k.perCh.slice(0, 10).map((c, i) => `<li>
+        <div class="n">${i + 1}</div>${ava(c)}<div class="name">${esc(c.displayName || c.login)}<small>twitch.tv/${esc(c.login)}</small></div>
+        <div class="stat"><b>${fmt(c.giftsGiven)}</b><span>${plural(c.giftsGiven, 'сабка', 'сабки', 'сабок')} ${SRC.logs}</span></div></li>`).join('')}</ol>` : ''}
+    ${k.received.length ? `<h3 class="h3">Получено в подарок</h3><ol class="rank one">${k.received.slice(0, 10).map((r, i) => `<li>
+        <div class="n">${i + 1}</div>${ava(avaOf(r))}<div class="name">${esc(r.channel)}<small>от ${esc(r.gifter)}${r.at ? ' · ' + new Date(r.at).toLocaleDateString('ru-RU') : ''}${r.mass ? ' · из массовой раздачи' : ''}${r.months > 1 ? ` · на ${r.months} мес.` : ''}</small></div>
+        <div class="stat"><b>🎁</b><span>${r.src === 'twitch' ? 'действует сейчас ' + SRC.twitch : r.src === 'expired' ? 'истекла · найдено в логах ' + SRC.logs : 'опубликовано в чат ' + SRC.logs}</span></div></li>`).join('')}</ol>`
+      : `<div class="empty" style="margin-top:12px">Полученных в подарок сабок за ${YEAR} не найдено${ex && ex.status !== 'done' && ex.status !== 'error' ? ' (проверка истёкших ещё идёт)' : ''}.</div>`}
+    ${exLine}
+  </div>`;
+}
+// ===== клипы =====
+function clipCard(c) {
+  return `<a class="clip" href="${esc(c.url)}" target="_blank" rel="noopener">${c.thumb ? `<img src="${esc(c.thumb)}" alt="" loading="lazy">` : '<div class="noimg"></div>'}
+    <div class="ct">${esc(c.title || 'Без названия')}</div><div class="cm">${esc(c.channel)} · ${fmt(c.views)} ${plural(c.views, 'просмотр', 'просмотра', 'просмотров')} · ${c.at ? dShort(c.at) : ''}</div></a>`;
+}
+function clipsSlide(s) {
+  const k = s.clips || { mine: [] };
+  if (!k.mine?.length) return '';                         // своих клипов нет — слайд не показываем
+  return `<div class="slide">
+    <span class="tag">Recap ${YEAR} · Клипы</span>
+    <h2>Твои клипы года 🎬 ${s.mode === 'twitch' ? SRC.recap : ''}</h2>
+    <p class="sub">Клипы, созданные тобой в ${YEAR}${k.mineTotal ? ` — всего ${fmt(k.mineTotal)}` : ''}. Топ-5 по просмотрам.${s.mode !== 'twitch' ? ' Без входа в Twitch видны только твои клипы среди самых популярных клипов твоих каналов.' : ''}</p>
+    <div class="clips">${k.mine.map(clipCard).join('')}</div>
+  </div>`;
+}
+// ===== поделиться =====
+function shareSlide(s) {
+  return `<div class="slide" id="shareSlide">
+    <span class="tag">Recap ${YEAR} · Поделиться</span>
+    <h2>Поделиться итогами</h2>
+    <p class="sub">Картинка с главными цифрами года. ${HOST_URL ? 'Ссылка откроет такую же карточку у любого человека, без входа.' : 'Ссылка появится, если открыть страницу с хостинга, а не из файла.'}</p>
+    <div class="row" style="margin-bottom:14px">
+      <label class="toggle"><input type="checkbox" id="shMod" ${s.mode === 'twitch' && s.modAccess && s.mods?.length ? 'checked' : 'disabled'}> модерация</label>
+      <label class="toggle"><input type="checkbox" id="shPts" checked> баллы и сабки</label>
+    </div>
+    <div class="share-wrap"><img id="sharePreview" class="share-img" alt="Карточка итогов">
+      <div class="share-btns">
+        <button class="btn ghost" id="shDownload">🖼 Скачать картинку</button>
+        <button class="btn ghost" id="shCopyImg">📋 Скопировать картинку</button>
+        <button class="btn ghost" id="shNative" style="display:none">📤 Поделиться…</button>
+        <button class="btn ghost" id="shCopyText">📝 Скопировать текст</button>
+        ${HOST_URL ? '<button class="btn ghost" id="shLink">🔗 Скопировать ссылку</button>' : ''}
+        <span class="hint" id="shStatus" style="margin:0"></span>
+      </div></div>
+    <div class="note">В карточку и ссылку попадают только цифры итогов, ник, названия каналов и аватарки. Токен, переписка и данные других людей туда не попадают.</div>
+  </div>`;
+}
+function shareSummary(s, opt = {}) {
+  const top = topChannels(s);
+  const gdprH = Object.values(watch).reduce((a, b) => a + b, 0) / 60;
+  const tw = (s.recap?.emotes?.length ? s.recap.emotes : s.emotes.twitch).slice().sort((a, b) => b.count - a.count)[0];
+  const sv = s.emotes.seventv.slice().sort((a, b) => b.count - a.count)[0];
+  const best = s.channels.map(c => ({ c, k: streakOf(c) })).filter(x => x.k && x.k.num != null && (x.k.live || !x.k.fromTwitch)).sort((a, b) => b.k.num - a.k.num)[0];
+  const sm = { v: 1, y: YEAR, n: s.me.displayName, a: s.me.avatar || null,
+    h: isNum(s.recap?.totalHours) ? s.recap.totalHours : (gdprH || null),
+    m: isNum(s.recap?.chats) ? s.recap.chats : s.channels.reduce((a, c) => a + (c.messages || 0), 0),
+    d: isNum(s.recap?.days) ? s.recap.days : null,
+    t: top.slice(0, 5).map(c => [c.displayName || c.login, c.avatar || null, isNum(c.hours) ? Math.round(c.hours * 10) / 10 : null, isNum(c.messages) ? c.messages : null]),
+    e: tw ? [tw.id, tw.name, tw.count] : null, s: sv ? [sv.id, sv.name, sv.count] : null,
+    k: best ? [best.k.num, best.c.displayName || best.c.login, best.k.exact != null ? 1 : 0] : null };
+  if (opt.mod && s.mode === 'twitch' && s.modAccess && s.mods?.length) {
+    const ns = s.mods.map(modNumbers);
+    sm.md = [s.mods.length, ns.reduce((a, n) => a + (n.deleted || 0), 0), ns.reduce((a, n) => a + ((n.full ? n.tUsers : n.tActions) || 0), 0), ns.reduce((a, n) => a + ((n.full ? n.bUsers : n.bActions) || 0), 0)];
+  }
+  if (opt.pts) { const k = subsInfo(s); sm.ps = [pointsRows(s).reduce((a, x) => a + (x.spent || 0), 0), k.gifted, k.received.length]; }
+  return sm;
+}
+function shareText(sm) {
+  const L = [`Мой ${sm.y} на Twitch — ${sm.n}`];
+  L.push([isNum(sm.h) ? `⏱ ${fmtH(sm.h)} ч просмотра` : '', isNum(sm.m) ? `💬 ${fmt(sm.m)} сообщений` : '', isNum(sm.d) ? `📅 ${sm.d} ${plural(sm.d, 'день', 'дня', 'дней')}` : ''].filter(Boolean).join(' · '));
+  if (sm.t?.length) L.push('Топ: ' + sm.t.map((c, i) => `${i + 1}. ${c[0]}${isNum(c[2]) ? ` (${fmtH(c[2])} ч)` : ''}`).join(', '));
+  if (sm.e) L.push(`😀 Смайл года (Twitch): ${sm.e[1]} — ${fmt(sm.e[2])}×`);
+  if (sm.s) L.push(`🟦 Смайл года (7TV): ${sm.s[1]} — ${fmt(sm.s[2])}×`);
+  if (sm.k) L.push(`🔥 Самый длинный стрик: ${sm.k[2] ? '' : '≥'}${fmt(sm.k[0])} стримов (${sm.k[1]})`);
+  if (sm.md) L.push(`🛡 Модерация: ${sm.md[0]} ${plural(sm.md[0], 'канал', 'канала', 'каналов')} · удалено ${fmt(sm.md[1])} · мутов ${fmt(sm.md[2])} · банов ${fmt(sm.md[3])}`);
+  if (sm.ps) L.push(psLine(sm.ps, true));
+  return L.filter(Boolean).join('\n');
+}
+// строка «баллы и сабки»: без «потрачено ≥ 0», если в логах нет ни одной награды
+const psLine = (ps, cap) => [ps[0] > 0 ? `💎 ${cap ? 'Баллов' : 'баллов'} потрачено ≥ ${fmt(ps[0])}` : '', `🎁 ${cap && !(ps[0] > 0) ? 'Сабок' : 'сабок'} подарено ${fmt(ps[1])}, получено ${fmt(ps[2])}`].filter(Boolean).join(' · ');
+const loadImg = src => new Promise(res => {
+  if (!src) return res(null);
+  const i = new Image(); i.crossOrigin = 'anonymous';
+  const t = setTimeout(() => res(null), 7000);
+  i.onload = () => { clearTimeout(t); res(i); }; i.onerror = () => { clearTimeout(t); res(null); };
+  i.src = src;
+});
+async function drawCard(sm) {
+  const W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), FAM = 'Inter, "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif';
+  const font = (w, px) => { g.font = `${w} ${px}px ${FAM}`; };
+  g.textBaseline = 'middle';
+  const bg = g.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.45, H * 0.85);
+  bg.addColorStop(0, '#8b3dff'); bg.addColorStop(0.35, '#3b0d7a'); bg.addColorStop(0.75, '#14052e'); bg.addColorStop(1, '#07020f');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.save(); g.translate(W / 2, H * 0.42); g.fillStyle = 'rgba(230,216,255,0.05)';
+  for (let i = 0; i < 52; i++) { g.rotate(Math.PI * 2 / 52); g.beginPath(); g.moveTo(0, 0); g.lineTo(H, -12); g.lineTo(H, 12); g.closePath(); g.fill(); }
+  g.restore();
+  const rr = (x, y, w, h, r, fill) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); g.fillStyle = fill; g.fill(); };
+  const fit = (t, max) => { t = String(t ?? ''); if (g.measureText(t).width <= max) return t; while (t.length > 1 && g.measureText(t + '…').width > max) t = t.slice(0, -1); return t + '…'; };
+  const circle = (img, cx, cy, r) => { g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.closePath(); g.fillStyle = '#2a1458'; g.fill(); if (img) { g.clip(); g.drawImage(img, cx - r, cy - r, r * 2, r * 2); } g.restore(); };
+  const top = (sm.t || []).slice(0, 5);
+  const [avatar, eImg, sImg, ...topImgs] = await Promise.all([sm.a, sm.e ? `https://static-cdn.jtvnw.net/emoticons/v2/${sm.e[0]}/default/dark/3.0` : null,
+    sm.s ? `https://cdn.7tv.app/emote/${sm.s[0]}/4x.webp` : null, ...top.map(c => c[1])].map(loadImg));
+  // шапка
+  rr(60, 56, 230, 54, 27, '#9147ff'); font(700, 28); g.fillStyle = '#fff'; g.fillText(`RECAP ${sm.y}`, 84, 84);
+  font(500, 24); g.fillStyle = 'rgba(255,255,255,.55)'; g.textAlign = 'right'; g.fillText('неофициальный итог года', W - 60, 84); g.textAlign = 'left';
+  circle(avatar, 122, 205, 62);
+  font(800, 64); g.fillStyle = '#fff'; g.fillText(fit(sm.n, W - 290), 212, 186);
+  font(500, 30); g.fillStyle = '#d9c9ff'; g.fillText(`мой ${sm.y} на Twitch`, 214, 240);
+  // три плитки
+  const third = isNum(sm.d) ? [fmt(sm.d), 'дней с Twitch'] : sm.k ? [(sm.k[2] ? '' : '≥') + fmt(sm.k[0]), 'стрик просмотров'] : ['—', 'дней с Twitch'];
+  [[isNum(sm.h) ? fmtH(sm.h) : '—', 'часов просмотра'], [isNum(sm.m) ? fmt(sm.m) : '—', 'сообщений в чате'], third].forEach(([v, l], i) => {
+    const x = 60 + i * 330, y = 300; rr(x, y, 300, 170, 26, 'rgba(255,255,255,0.09)');
+    font(800, 62); g.fillStyle = '#fff'; g.fillText(fit(v, 256), x + 26, y + 70); font(500, 26); g.fillStyle = '#cdbdf5'; g.fillText(l, x + 26, y + 130);
+  });
+  // стримеры года
+  font(700, 34); g.fillStyle = '#fff'; g.fillText('Стримеры года', 60, 530);
+  top.forEach((c, i) => {
+    const y = 572 + i * 92; rr(60, y, W - 120, 80, 22, i === 0 ? 'rgba(145,71,255,0.5)' : 'rgba(255,255,255,0.07)');
+    font(800, 34); g.fillStyle = i === 0 ? '#fff' : '#bf94ff'; g.textAlign = 'center'; g.fillText(String(i + 1), 104, y + 41); g.textAlign = 'left';
+    circle(topImgs[i], 172, y + 40, 28);
+    const right = [isNum(c[2]) ? `${fmtH(c[2])} ч` : null, isNum(c[3]) ? `${fmt(c[3])} сообщ.` : null].filter(Boolean).join('  ·  ');
+    font(600, 28); g.fillStyle = '#e6dcff'; g.textAlign = 'right'; g.fillText(right, W - 92, y + 41); const rw = g.measureText(right).width; g.textAlign = 'left';
+    font(700, 32); g.fillStyle = '#fff'; g.fillText(fit(c[0], W - 92 - rw - 40 - 218), 218, y + 41);
+  });
+  // смайлы и стрик
+  const boxes = [];
+  if (sm.e) boxes.push([eImg, sm.e[1], `${fmt(sm.e[2])}× · Twitch`]);
+  if (sm.s) boxes.push([sImg, sm.s[1], `${fmt(sm.s[2])}× · 7TV`]);
+  if (sm.k) boxes.push(['🔥', `${sm.k[2] ? '' : '≥'}${fmt(sm.k[0])}`, `стрик · ${sm.k[1]}`]);
+  const by = 572 + top.length * 92 + 30, bw = boxes.length ? (W - 120 - (boxes.length - 1) * 24) / boxes.length : 0;
+  boxes.forEach(([img, t1, t2], i) => {
+    const x = 60 + i * (bw + 24); rr(x, by, bw, 118, 22, 'rgba(255,255,255,0.08)');
+    if (typeof img === 'string') { font(400, 54); g.fillStyle = '#fff'; g.fillText(img, x + 20, by + 60); }
+    else if (img) { const k = Math.min(68 / img.width, 68 / img.height); g.drawImage(img, x + 20 + (68 - img.width * k) / 2, by + 25 + (68 - img.height * k) / 2, img.width * k, img.height * k); }
+    font(700, 30); g.fillStyle = '#fff'; g.fillText(fit(t1, bw - 120), x + 104, by + 44); font(500, 22); g.fillStyle = '#cdbdf5'; g.fillText(fit(t2, bw - 120), x + 104, by + 82);
+  });
+  // модерация, баллы, сабки
+  let y = by + 160; font(600, 27); g.fillStyle = '#e6dcff';
+  if (sm.md) { g.fillText(fit(`🛡 модератор: ${sm.md[0]} ${plural(sm.md[0], 'канал', 'канала', 'каналов')} · удалено ${fmt(sm.md[1])} · мутов ${fmt(sm.md[2])} · банов ${fmt(sm.md[3])}`, W - 120), 60, y); y += 46; }
+  if (sm.ps) g.fillText(fit(psLine(sm.ps, false), W - 120), 60, y);
+  font(500, 21); g.fillStyle = 'rgba(255,255,255,.45)'; g.textAlign = 'center'; g.fillText(`Recap ${sm.y} · данные Twitch и открытых логов чата`, W / 2, H - 34); g.textAlign = 'left';
+  return cv;
+}
+const b64url = t => t.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function packShare(sm) { return b64url(await deflateB64(JSON.stringify(sm))); }
+async function unpackShare(t) {
+  const b = t.replace(/-/g, '+').replace(/_/g, '/'), bytes = Uint8Array.from(atob(b + '='.repeat((4 - b.length % 4) % 4)), c => c.charCodeAt(0));
+  return JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch { const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); const ok = document.execCommand('copy'); x.remove(); return ok; }
+}
+let shareBlob = null;
+async function updateSharePreview() {
+  if (!state || !$('#sharePreview')) return null;
+  const sm = shareSummary(state, { mod: $('#shMod')?.checked, pts: $('#shPts')?.checked });
+  const cv = await drawCard(sm);
+  $('#sharePreview').src = cv.toDataURL('image/png');
+  shareBlob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  return sm;
+}
+function setupShare() {
+  if (!$('#shareSlide')) return;
+  const st = t => { $('#shStatus').textContent = t; };
+  const opt = () => ({ mod: $('#shMod')?.checked, pts: $('#shPts')?.checked });
+  const fname = `recap-${YEAR}-${state.me.login}.png`;
+  $('#shMod').addEventListener('change', updateSharePreview);
+  $('#shPts').addEventListener('change', updateSharePreview);
+  updateSharePreview();
+  $('#shDownload').onclick = async () => {
+    await updateSharePreview(); if (!shareBlob) return st('Не получилось нарисовать картинку');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(shareBlob); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); st('✓ картинка скачана');
+  };
+  $('#shCopyImg').onclick = async () => {
+    try { await updateSharePreview(); await navigator.clipboard.write([new ClipboardItem({ 'image/png': shareBlob })]); st('✓ картинка скопирована — вставь её в чат или пост'); }
+    catch { st('Браузер не дал скопировать картинку — скачай её кнопкой выше'); }
+  };
+  try { if (navigator.canShare && navigator.canShare({ files: [new File([''], 'x.png', { type: 'image/png' })] })) $('#shNative').style.display = ''; } catch {}
+  $('#shNative').onclick = async () => {
+    const sm = await updateSharePreview();
+    try { await navigator.share({ files: [new File([shareBlob], fname, { type: 'image/png' })], text: shareText(sm) }); }
+    catch (e) { if (e.name !== 'AbortError') st('Не получилось: ' + e.message); }
+  };
+  $('#shCopyText').onclick = async () => { st(await copyText(shareText(shareSummary(state, opt()))) ? '✓ текст скопирован' : 'Не удалось скопировать текст'); };
+  $('#shLink')?.addEventListener('click', async () => {
+    const link = HOST_URL + '#r=' + await packShare(shareSummary(state, opt()));
+    st(await copyText(link) ? '✓ ссылка скопирована' : link);
+  });
+}
+// просмотр по ссылке «поделиться»: только карточка из данных в ссылке, без сбора
+async function showShared(token) {
+  let sm;
+  try { sm = await unpackShare(token); } catch { $('#heroText').textContent = 'Ссылка на итоги повреждена.'; return; }
+  $('#form').style.display = 'none';
+  $('#heroTitle').textContent = `${sm.n}: ${sm.y}`;
+  $('#heroText').textContent = 'Итоги года на Twitch.';
+  const cv = await drawCard(sm);
+  $('#panel-viewer').innerHTML = `<div class="slide show"><div class="share-wrap"><img class="share-img" src="${cv.toDataURL('image/png')}" alt="Карточка итогов">
+    <div class="share-btns"><pre class="share-text">${esc(shareText(sm))}</pre><a class="btn" href="${esc(location.pathname)}">Собрать свой Recap ${YEAR}</a></div></div></div>`;
 }
 function emoteList(list, src) {
   if (!list.length) return `<div class="empty">Смайлов не найдено</div>`;
@@ -1277,6 +1790,13 @@ function debugReport() {
       journal: m.logs && { error: m.logs.error, pages: m.logs.pages, total: m.logs.total, mine: m.logs.mine, complete: m.logs.complete, oldest: m.logs.oldest, newest: m.logs.newest,
         deleted: m.logs.deleted, timeouts: m.logs.timeouts, bans: m.logs.bans, warns: m.logs.warns, timeoutUsers: m.logs.tUsers?.length, banUsers: m.logs.bUsers?.length,
         windows: m.logs.windows?.length, ...m.logs.dbg } })),
+    points: pointsRows(s).slice(0, 20).map(x => ({ login: x.c.login, spent: x.spent, redemptions: x.cnt, unknownCost: x.unknown, earned: x.earned, earnedExact: x.earnedExact, balance: x.balance })),
+    subs: (k => ({ gifted: k.gifted, giftedSrc: k.giftedSrc, giftedPerChannel: k.perCh.map(c => [c.login, c.giftsGiven]), received: k.received.length,
+                   receivedTwitch: (s.giftSubs || []).length, receivedLogs: k.received.filter(r => r.src === 'logs').length }))(subsInfo(s)),
+    clips: { mine: s.clips?.mine?.length || 0, mineTotal: s.clips?.mineTotal ?? null },
+    expired: s.expired && { status: s.expired.status, error: s.expired.error, total: s.expired.total, inYear: s.expired.items.length, bytesMB: Math.round(expiredBytes / 1048576),
+      statuses: s.expired.items.reduce((a, x) => (a[x.status || 'queued'] = (a[x.status || 'queued'] || 0) + 1, a), {}),
+      items: s.expired.items.slice(0, 40).map(x => ({ channel: x.channelLogin, start: x.start, end: x.end, months: x.months, status: x.status, days: x.checkedDays, mass: x.gift?.mass, giftMonths: x.gift?.months })) },
     streaks: s.channels.filter(c => c.streak || c.sharedStreak || c.streakChecked).map(c => ({ login: c.login, current: c.streak || null, checked: !!c.streakChecked, shared: c.sharedStreak || null, shown: streakOf(c) })),
     logs: { scanned: s.channels.filter(c => c.scanned).length, withMessages: s.channels.filter(c => c.messages > 0).length,
       failed: s.channels.filter(c => c.failedMonths?.length || c.listFailed).map(c => ({ login: c.login, listFailed: !!c.listFailed, months: c.failedMonths })), hosts: hostHealth }
@@ -1297,7 +1817,8 @@ const asciiJs = t => t.replace(/[^\x20-\x7e]/g, c => '\\u' + c.charCodeAt(0).toS
 const FRAME_JS = `const id='recap26-frame';document.getElementById(id)?.remove();const f=document.createElement('iframe');f.id=id;` +
   `f.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:2147483647;background:#0b0418';f.srcdoc=h;document.body.appendChild(f)`;
 const NOT_TWITCH_JS = `if(!/(^|\\.)twitch\\.tv$/.test(location.hostname)){alert('${asciiJs('Открой twitch.tv и запусти Recap 2026 там')}');return}`;
-function overlayCode() { return `(()=>{const h=${JSON.stringify(PAGE_HTML)};${FRAME_JS}})()`; }
+const embedHtml = () => (HOST_URL ? PAGE_HTML.replace('<head>', `<head><meta name="recap-host" content="${esc(HOST_URL)}">`) : PAGE_HTML).replace(/\n[ \t]+/g, '\n');
+function overlayCode() { return `(()=>{const h=${JSON.stringify(embedHtml())};${FRAME_JS}})()`; }
 async function deflateB64(text) {
   const buf = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
   let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
@@ -1306,11 +1827,11 @@ async function deflateB64(text) {
 // один и тот же код для консоли и закладки: страница сжата (deflate) и распаковывается на twitch.tv
 async function buildLoader() {
   try {
-    const b64 = await deflateB64(PAGE_HTML);
+    const b64 = await deflateB64(embedHtml());
     return `void (async()=>{${NOT_TWITCH_JS}const h=await new Response(new Blob([Uint8Array.from(atob('${b64}'),c=>c.charCodeAt(0))]).stream()` +
       `.pipeThrough(new DecompressionStream('deflate-raw'))).text();${FRAME_JS}})();`;
   } catch {   // очень старый браузер без CompressionStream — без сжатия
-    return `void (()=>{${NOT_TWITCH_JS}const h=${JSON.stringify(PAGE_HTML)};${FRAME_JS}})();`;
+    return `void (()=>{${NOT_TWITCH_JS}const h=${JSON.stringify(embedHtml())};${FRAME_JS}})();`;
   }
 }
 const toBookmarklet = code => 'javascript:' + encodeURI(code).replace(/#/g, '%23');
@@ -1368,6 +1889,7 @@ $('#dlUserscript').addEventListener('click', () => download('recap2026.user.js',
   const f = store.get('form', {});
   $('#channels').value = f.channels || '';
   if (!ON_TWITCH) setupEmbeddedCode();
+  if (!ON_TWITCH && location.hash.startsWith('#r=')) { showShared(location.hash.slice(3)); return; }
   if (ON_TWITCH) {
     document.body.classList.add('on-twitch');
     $('#cta').style.display = 'none';
