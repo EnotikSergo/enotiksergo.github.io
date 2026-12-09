@@ -71,6 +71,8 @@
   .way ol{margin:6px 0 12px 18px}
   .btn.bm{display:inline-block;text-decoration:none;background:linear-gradient(90deg,#9147ff,#ff4fd8);color:#fff;cursor:grab;font-size:15px;padding:10px 22px;box-shadow:0 6px 20px #9147ff55}
   .btn.bm:active{cursor:grabbing}
+  .btn.bm{-webkit-user-select:none;user-select:none;-webkit-user-drag:element}
+  .chip,.logo{-webkit-user-select:none;user-select:none}
   .codebox textarea{width:100%;height:130px;margin-top:8px;background:#0d0520;border:1px solid var(--line);border-radius:10px;color:#cdbdf5;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:10px;resize:vertical;word-break:break-all}
 
   .progress{margin:22px auto 0;max-width:780px;display:none}
@@ -218,7 +220,9 @@
               <li>Открой <a href="https://www.twitch.tv" target="_blank" rel="noopener">twitch.tv</a> в браузере, где выполнен вход в аккаунт.</li>
               <li>Нажми закладку — Recap откроется поверх Twitch.</li>
             </ol>
-            <a class="btn bm" id="bmLink" href="#" title="Перетащи на панель закладок">⭐ Recap 2026</a>
+            <a class="btn bm" id="bmLink" href="#" draggable="true" title="Перетащи на панель закладок">⭐ Recap 2026</a>
+            <div class="hint" style="margin-top:8px">Не перетаскивается? <button class="btn ghost small" id="copyBm" type="button">📋 Скопировать адрес закладки</button><br>
+              Затем нажми <code>Ctrl+Shift+O</code> (диспетчер закладок) → ⋮ → «Добавить закладку», название — любое, в поле «URL» вставь скопированное.</div>
           </div>
           <div class="way">
             <b>Способ 2 — консоль</b>
@@ -287,7 +291,7 @@ const PAGE_HTML = (() => {
   return '<!DOCTYPE html>\n' + c.outerHTML;
 })();
 const YEAR = 2026;
-const APP_VERSION = '2.1';                                  // видна в шапке и в названии закладки
+const APP_VERSION = '2.2';                                  // видна в шапке и в названии закладки
 const Y_START = new Date(Date.UTC(YEAR, 0, 1)).toISOString();
 const Y_END = new Date(Math.min(Date.now(), Date.UTC(YEAR + 1, 0, 1))).toISOString();
 const ON_TWITCH = self.origin === 'https://www.twitch.tv';
@@ -1950,6 +1954,7 @@ $('#copySnippet').addEventListener('click', async () => {
   catch { const t = document.createElement('textarea'); t.value = code; document.body.appendChild(t); t.select();
     const ok = document.execCommand('copy'); t.remove(); $('#copyStatus').textContent = ok ? '✓ скопировано' : 'Не удалось скопировать, скачиваю файл…'; if (!ok) download('recap2026-console.js', code); }
 });
+$('#copyBm').addEventListener('click', async () => { const code = await loaderReady; $('#copyStatus').textContent = await copyText(toBookmarklet(code)) ? '✓ адрес закладки скопирован — вставь его в поле URL новой закладки' : 'Не удалось скопировать'; });
 $('#snippetBox').addEventListener('focus', e => e.target.select());
 $('#dlUserscript').addEventListener('click', () => download('recap2026.user.js', userscript()));
 
