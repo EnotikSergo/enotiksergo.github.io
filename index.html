@@ -256,7 +256,8 @@
           <span class="hint" id="gdprStatus"></span>
         </div>
         <div class="hint" style="margin-top:12px">Прошедшие месяцы логов, дата первого значка модератора и проверенные истёкшие подписки сохраняются в этом браузере:
-          при следующем сборе они не скачиваются заново, поэтому повторный сбор быстрее и надёжнее.
+          при следующем сборе они не скачиваются заново, поэтому повторный сбор быстрее и надёжнее. Ещё запоминается, на каких каналах
+          твоих логов нет (на 3 дня; канал, который не пишет ни один логгер, — на 7) и наборы смайлов 7TV (на сутки).
           <button class="btn ghost small" id="clearCache" type="button">Забыть сохранённые данные</button> <span id="cacheStatus"></span></div>
       </details>
     </div>
@@ -291,7 +292,7 @@ const PAGE_HTML = (() => {
   return '<!DOCTYPE html>\n' + c.outerHTML;
 })();
 const YEAR = 2026;
-const APP_VERSION = '2.2';                                  // видна в шапке и в названии закладки
+const APP_VERSION = '2.3';                                  // видна в шапке и в названии закладки
 const Y_START = new Date(Date.UTC(YEAR, 0, 1)).toISOString();
 const Y_END = new Date(Math.min(Date.now(), Date.UTC(YEAR + 1, 0, 1))).toISOString();
 const ON_TWITCH = self.origin === 'https://www.twitch.tv';
@@ -328,32 +329,59 @@ $('#reduced').addEventListener('change', e => document.body.classList.toggle('re
 $('#closeX').addEventListener('click', () => { try { parent.document.getElementById('recap26-frame')?.remove(); } catch {} });
 
 // ---------- сеть ----------
-// К каждому сервису — не больше 4 одновременных запросов. При сбое сервис «остывает» (пауза 1,5→20 с для всех
-// запросов к нему) и число одновременных запросов снижается до 1; после серии успешных ответов растёт обратно.
+// Логгеры — бережно: 2 одновременных запроса (после серии успешных ответов до 3) и не чаще ~6 запросов в секунду;
+// остальные сервисы — до 4 одновременных. Ответ 429 «слишком много запросов» ставит на паузу все запросы к сервису:
+// на столько, сколько он сам просит (Retry-After), иначе 3→30 с, и оставляет 1 одновременный запрос.
+// Сетевой сбой — пауза 1,5→20 с. После серии успешных ответов число одновременных запросов растёт обратно.
+const isLogHost = h => LOG_HOSTS.includes(h);
 const hostSlots = {};
-const hs = host => hostSlots[host] ||= { active: 0, limit: 4, queue: [], coolUntil: 0, fails: 0, oks: 0 };
+const hs = host => hostSlots[host] ||= isLogHost(host)
+  ? { active: 0, limit: 2, max: 3, gap: 160, nextAt: 0, queue: [], coolUntil: 0, fails: 0, oks: 0 }
+  : { active: 0, limit: 4, max: 4, gap: 0, nextAt: 0, queue: [], coolUntil: 0, fails: 0, oks: 0 };
 async function withHostSlot(host, fn) {
   const s = hs(host);
   while (s.active >= s.limit) await new Promise(r => s.queue.push(r));
   s.active++;
   try {
-    const wait = s.coolUntil - Date.now(); if (wait > 0) await sleep(wait);
+    for (;;) {                                           // ждём конца паузы сервиса и своей очереди по интервалу
+      const now = Date.now(), at = Math.max(now, s.coolUntil, s.nextAt);
+      if (at <= now) { s.nextAt = now + s.gap; break; }
+      await sleep(at - now);
+    }
     return await fn();
   } finally { s.active--; s.queue.shift()?.(); }
 }
-function hostOk(host) { const s = hs(host); s.fails = 0; if (++s.oks >= 6 && s.limit < 4) { s.limit++; s.oks = 0; s.queue.shift()?.(); } }
-function hostFail(host) { const s = hs(host); s.oks = 0; s.fails++; s.limit = Math.max(1, s.limit - 1); s.coolUntil = Date.now() + Math.min(20000, 1500 * 2 ** Math.min(s.fails - 1, 4)); }
-const netStats = { logs: 0, cached: 0 };
-async function httpGet(url, { timeout = 60000, ok404 = false, as = 'json' } = {}) {
+function hostOk(host) { const s = hs(host); s.fails = 0; if (++s.oks >= 8 && s.limit < s.max) { s.limit++; s.oks = 0; s.queue.shift()?.(); } }
+function hostFail(host, { rate = false, after = 0 } = {}) {
+  const s = hs(host); s.oks = 0; s.fails++;
+  s.limit = rate ? 1 : Math.max(1, s.limit - 1);
+  const pause = after || (rate ? Math.min(30000, 3000 * 2 ** Math.min(s.fails - 1, 4)) : Math.min(20000, 1500 * 2 ** Math.min(s.fails - 1, 4)));
+  s.coolUntil = Math.max(s.coolUntil, Date.now() + Math.min(60000, pause));
+}
+// Retry-After: секунды или дата; логгеры открывают этот заголовок странице (access-control-expose-headers: *)
+function retryAfterMs(r) {
+  const v = r.headers.get('retry-after'); if (!v) return 0;
+  const ms = /^\d+$/.test(v.trim()) ? +v * 1000 : Date.parse(v) - Date.now();
+  return isFinite(ms) && ms > 0 ? Math.max(1000, ms) : 0;
+}
+const netStats = { logs: 0, cached: 0, limited: 0, skipped: 0 };
+// post — строка тела: тогда запрос POST с text/plain (простой запрос без предварительного OPTIONS)
+async function httpGet(url, { timeout = 60000, ok404 = false, as = 'json', meta = null, post = null } = {}) {
   const host = new URL(url).origin;
   return withHostSlot(host, async () => {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout);
     let httpErr = false;
     try {
-      if (LOG_HOSTS.includes(host)) netStats.logs++;
-      const r = await fetch(url, { signal: ctl.signal });
+      if (isLogHost(host)) netStats.logs++;
+      const r = await fetch(url, post == null ? { signal: ctl.signal } : { method: 'POST', body: post, signal: ctl.signal });
+      if (meta) meta.source = r.headers.get('x-source');      // bestlogs: какие логгеры хранят этот канал
       if (r.status === 404 && ok404) { hostOk(host); return null; }
-      if (!r.ok) { httpErr = true; if (r.status === 429 || r.status >= 500) hostFail(host); throw new Error(r.status + ' ' + url.replace(/^https:\/\//, '').slice(0, 60)); }
+      if (!r.ok) {
+        httpErr = true;
+        if (r.status === 429) { if (isLogHost(host)) netStats.limited++; hostFail(host, { rate: true, after: retryAfterMs(r) }); }
+        else if (r.status >= 500) hostFail(host);
+        throw new Error(r.status + ' ' + url.replace(/^https:\/\//, '').slice(0, 60));
+      }
       const v = as === 'text' ? await r.text() : await r.json();
       hostOk(host);
       return v;
@@ -635,44 +663,125 @@ function parseRawLog(txt) {
   }
   return out;
 }
-// один месяц логов: логгер перечислил его в /list, значит пустой ответ — сбой под нагрузкой; повторяем, потом другой логгер
-async function fetchMonth(channel, user, m, host, pause = 1200, year = YEAR) {
-  const path = `/channel/${channel}/user/${user}/${year}/${m}?raw`;
-  for (const h of [host, host, ...LOG_HOSTS.filter(x => x !== host)]) {
+// Основной логгер — bestlogs: он собирает 17 логгеров (logs.ivr.fi среди них), поэтому его ответ окончательный:
+// 404 = логов нет ни у одного. logs.ivr.fi — только запасной: когда bestlogs не ответил, и если по заголовку x-source
+// у ivr вообще есть этот канал. Раньше ivr спрашивался на каждый канал без логов — отсюда ошибки CORS и лишние проходы.
+const [LOG_MAIN, LOG_SPARE] = LOG_HOSTS;
+const DAY = 864e5;
+const spareFor = c => !c?.logSources || c.logSources.includes(LOG_SPARE);
+// каналы, которые пишет запасной логгер (~900 каналов, 37 КБ; запоминается на сутки): без этого списка
+// ivr спрашивался бы и о каналах, которых у него нет, — это и были 404 и ошибки CORS в консоли
+let spareListP = null;
+function spareChannels() {
+  return spareListP ||= (async () => {
+    const saved = await idb.get('ivrch');
+    if (saved && Date.now() - saved.at < DAY) return new Set(saved.list);
     try {
-      const txt = await getRetry(h + path, { ok404: true, timeout: 120000, as: 'text' }, 3);
-      const msgs = txt ? parseRawLog(txt) : [];
-      if (msgs.length) return msgs;
-    } catch {}
-    await sleep(pause);
-  }
+      const d = await getJSON(`${LOG_SPARE}/channels`, { timeout: 30000 });
+      const list = (d?.channels || []).map(c => String(c?.name || '').toLowerCase()).filter(Boolean);
+      if (!list.length) return null;
+      idb.set('ivrch', { at: Date.now(), list });
+      return new Set(list);
+    } catch { return null; }                             // запасной логгер не ответил — в этот раз его не трогаем
+  })();
+}
+const spareHas = async channel => !!(await spareChannels())?.has(channel);
+// один месяц логов: логгер перечислил его в /list, значит пустой ответ — сбой под нагрузкой; повторяем, потом запасной логгер
+async function fetchMonth(channel, user, m, host, pause = 1200, year = YEAR, spareOk = true) {
+  const path = `/channel/${channel}/user/${user}/${year}/${m}?raw`;
+  const tryHost = async h => {
+    try { const txt = await getRetry(h + path, { ok404: true, timeout: 120000, as: 'text' }, 2); const msgs = txt ? parseRawLog(txt) : []; return msgs.length ? msgs : null; }
+    catch { return null; }
+  };
+  for (let i = 0; i < 2; i++) { const msgs = await tryHost(host); if (msgs) return msgs; await sleep(pause); }
+  // запасной логгер — только если по x-source у него есть этот канал (или источник неизвестен) и он есть в его списке каналов
+  if (host !== LOG_SPARE && spareOk && await spareHas(channel)) return await tryHost(LOG_SPARE);
   return null;
 }
-// список месяцев, за которые у логгера есть логи пользователя в канале (лёгкий запрос)
-async function listUserLogs(channel, user, tries = 2) {
-  // логгеры пишут разные каналы: «нет логов» (404) от одного не значит, что их нет у другого.
-  // Поэтому если хоть один логгер не ответил, канал считается непроверенным и перепроверяется.
-  let errored = false;
-  for (const host of LOG_HOSTS) {
-    let list;
-    try { list = await getJSONRetry(`${host}/list?channel=${channel}&user=${user}`, { ok404: true }, tries); }
-    catch { errored = true; continue; }
-    if (!list) continue;
-    const months = (list.availableLogs || []).filter(x => +x.year === YEAR).map(x => +x.month).sort((a, b) => a - b);
-    if (!months.length) continue;
-    return { host, months, allMonths: (list.availableLogs || []).map(x => ({ y: +x.year, m: +x.month })) };
-  }
-  return { host: null, months: [], allMonths: [], listFailed: errored };
+// записывает ли канал хоть один логгер: поиск bestlogs по каналам всех логгеров. Отвечает 200 всегда (без 404 в консоли);
+// точное совпадение идёт первым — результаты отсортированы по длине имени. Запоминается: «есть» на 30 дней, «нет» на 7.
+async function channelLogged(channel) {
+  const key = 'lc:' + channel, saved = await idb.get(key);
+  if (saved && Date.now() - saved.at < (saved.logged ? 30 : 7) * DAY) return saved.logged;
+  const d = await getJSONRetry(`${LOG_MAIN}/meta/search?q=${encodeURIComponent(channel)}`, {}, 2);
+  if (!Array.isArray(d?.channels)) throw new Error('поиск логгера не ответил');
+  const logged = d.channels.some(x => String(x?.name || '').toLowerCase() === channel);
+  idb.set(key, { at: Date.now(), logged });
+  return logged;
 }
-const seventvCache = {};
-async function get7tvSet(twitchId) {
-  if (seventvCache[twitchId]) return seventvCache[twitchId];
-  const map = new Map();
+function parseList(host, list, source) {
+  const all = (list.availableLogs || []).map(x => ({ y: +x.year, m: +x.month })).filter(x => x.y && x.m);
+  let sources = null; try { const v = source ? JSON.parse(source) : null; if (Array.isArray(v)) sources = v.map(String); } catch {}
+  return { host, months: all.filter(x => x.y === YEAR).map(x => x.m).sort((a, b) => a - b), allMonths: all, sources };
+}
+const noLogs = why => ({ host: null, months: [], allMonths: [], none: why });
+// список месяцев, за которые есть логи пользователя в канале (лёгкий запрос).
+// probe — сначала узнать поиском, записывается ли канал вообще (для каналов, где сообщений может и не быть: подписки).
+// Ответы запоминаются: «твоих логов нет» — на 3 дня, список месяцев — на 3 часа; fresh — спросить заново.
+async function listUserLogs(channel, user, tries = 2, { fresh = false, probe = false } = {}) {
+  const key = `ll:${channel}:${user}`, saved = fresh ? null : await idb.get(key);
+  if (saved && Date.now() - saved.at < (saved.none ? 3 * DAY : 3 * 3600e3)) { netStats.skipped++; return saved.none ? noLogs(saved.none) : saved.res; }
+  if (probe) {
+    let logged = null;
+    try { logged = await channelLogged(channel); } catch {}       // поиск не ответил — просто спрашиваем список
+    if (logged === false) return noLogs('channel');
+  }
   try {
-    const d = await getJSON(twitchId === 'global' ? 'https://7tv.io/v3/emote-sets/global' : `https://7tv.io/v3/users/twitch/${twitchId}`, { ok404: true });
-    for (const e of (twitchId === 'global' ? d?.emotes : d?.emote_set?.emotes) || []) map.set(e.name, { id: e.id, name: e.name });
+    const meta = {};
+    const list = await getJSONRetry(`${LOG_MAIN}/list?channel=${channel}&user=${user}`, { ok404: true, meta }, tries);
+    const res = list ? parseList(LOG_MAIN, list, meta.source) : noLogs('user');
+    idb.set(key, list ? { at: Date.now(), res } : { at: Date.now(), none: 'user' });
+    if (list) idb.set('lc:' + channel, { at: Date.now(), logged: true });
+    return res;
   } catch {}
-  return (seventvCache[twitchId] = map);
+  // bestlogs не ответил — пробуем запасной, если он вообще пишет этот канал; его «нет логов» ничего не доказывает
+  // (канал может писать другой логгер), поэтому канал всё равно остаётся «непроверенным»
+  if (await spareHas(channel)) try {
+    const list = await getJSONRetry(`${LOG_SPARE}/list?channel=${channel}&user=${user}`, { ok404: true }, 1);
+    if (list) return parseList(LOG_SPARE, list, null);
+  } catch {}
+  return { host: null, months: [], allMonths: [], listFailed: true };
+}
+// ---------- 7TV: смайлы каналов ----------
+// Один запрос к 7TV GraphQL сразу на 20 каналов (и глобальные смайлы): активный набор канала с названиями смайлов.
+// Для канала без 7TV приходит null, а не 404. Наборы запоминаются на сутки.
+const sevenMaps = {};                                     // id канала Twitch | 'global' → Promise<Map название → {id, name}>
+const toMap7 = list => new Map((list || []).map(([name, id]) => [name, { id, name }]));
+async function fetch7tvLists(ids) {
+  const out = new Map(), users = ids.filter(id => id !== 'global');
+  const SET = 'emotes(page: 1, perPage: 2500) { items { alias id } }';
+  const q = '{ ' + (ids.includes('global') ? `emoteSets { global { ${SET} } } ` : '') +
+    (users.length ? 'users { ' + users.map((id, k) => `u${k}: userByConnection(platform: TWITCH, platformId: "${id}") { style { activeEmoteSet { ${SET} } } }`).join(' ') + ' }' : '') + ' }';
+  try {
+    const d = await httpGet('https://7tv.io/v4/gql', { post: JSON.stringify({ query: q }), timeout: 90000 });
+    if (!d?.data) throw new Error(d?.errors?.[0]?.message || 'нет данных');
+    const items = s => (s?.emotes?.items || []).filter(e => e?.alias && e?.id).map(e => [e.alias, e.id]);
+    if (ids.includes('global')) { if (d.data.emoteSets?.global) out.set('global', items(d.data.emoteSets.global)); }
+    if (users.length && d.data.users) users.forEach((id, k) => out.set(id, items(d.data.users['u' + k]?.style?.activeEmoteSet)));
+    for (const [id, list] of out) idb.set('7e:' + id, { at: Date.now(), list });
+  } catch (e) { log('⚠ смайлы 7TV: ' + e.message); }
+  return out;
+}
+function prefetch7tv(ids) {
+  const want = [...new Set(['global', ...ids.map(String)])].filter(id => (id === 'global' || /^\d+$/.test(id)) && !sevenMaps[id]);
+  const defs = want.map(id => { let res; sevenMaps[id] = new Promise(r => res = r); return { id, res }; });
+  return (async () => {
+    const need = [];
+    for (const d of defs) {
+      const saved = await idb.get('7e:' + d.id);
+      if (saved && Date.now() - saved.at < DAY) d.res(toMap7(saved.list)); else need.push(d);
+    }
+    for (let i = 0; i < need.length; i += 20) {
+      const part = need.slice(i, i + 20), lists = await fetch7tvLists(part.map(d => d.id));
+      for (const d of part) { d.res(toMap7(lists.get(d.id))); if (!lists.has(d.id)) delete sevenMaps[d.id]; }   // сбой — в следующий раз спросим снова
+    }
+  })();
+}
+async function get7tvSet(id) {
+  id = String(id);
+  if (id !== 'global' && !/^\d+$/.test(id)) return new Map();
+  if (!sevenMaps[id]) prefetch7tv([id]);
+  return sevenMaps[id];
 }
 // в старых импортированных логах (примерно до конца 2018) теги восстановлены без значков: пустые значки там ничего не значат
 const informative = t => !!(t && (t.id || t.mod !== undefined || t.badges));
@@ -741,7 +850,7 @@ async function findFirstModBadge(c, user) {
   const before = (c.allMonths || []).filter(x => x.y < YEAR).sort((a, b) => a.y - b.y || a.m - b.m);
   let seenInfo = false, lastNonModAt = null; const gaps = [];
   for (const { y, m } of before.slice(0, 60)) {
-    const got = await fetchMonth(c.login, user, m, c.logHost, 1500, y);    // с повторами и запасным логгером: пропуск месяца исказил бы дату
+    const got = await fetchMonth(c.login, user, m, c.logHost, 1500, y, spareFor(c));    // с повторами и запасным логгером: пропуск месяца исказил бы дату
     if (!got) { gaps.push(`${y}-${String(m).padStart(2, '0')}`); continue; }
     const msgs = got.filter(x => (x.type === undefined || x.type === 1) && informative(x.tags)).sort((a, b) => (a.timestamp < b.timestamp ? -1 : 1));
     for (const x of msgs) {
@@ -847,7 +956,7 @@ let expiredBytes = 0;
 const EXPIRED_BUDGET = 700 * 1048576;                     // не больше ~700 МБ логов за один проход
 async function scanDayForGift(host, channel, d, me) {
   const url = `${host}/channel/${channel}/${d.getUTCFullYear()}/${d.getUTCMonth() + 1}/${d.getUTCDate()}?raw`;
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 180000);
+  const ctl = new AbortController(); let timer = null;
   const reId = new RegExp(`msg-param-recipient-id=${me.id}[; ]`), reLogin = new RegExp(`msg-param-recipient-user-name=${me.login}[; ]`, 'i');
   const mystery = [];
   const check = line => {
@@ -859,9 +968,12 @@ async function scanDayForGift(host, channel, d, me) {
   };
   try {
     return await withHostSlot(host, async () => {                       // тяжёлые дневные логи — с общим ограничением нагрузки
+    netStats.logs++;
+    timer = setTimeout(() => ctl.abort(), 180000);                     // время ожидания считается с начала запроса, а не очереди
     const r = await fetch(url, { signal: ctl.signal });
     if (r.status === 404) { hostOk(host); return { ok: true, found: null }; }
-    if (!r.ok || !r.body) { if (r.status === 429 || r.status >= 500) hostFail(host); return { ok: false, error: 'HTTP ' + r.status }; }
+    if (r.status === 429) { netStats.limited++; hostFail(host, { rate: true, after: retryAfterMs(r) }); return { ok: false, error: 'HTTP 429' }; }
+    if (!r.ok || !r.body) { if (r.status >= 500) hostFail(host); return { ok: false, error: 'HTTP ' + r.status }; }
     const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
     for (;;) {                                            // читаем потоком и останавливаемся, как только нашли подарок
       const { value, done } = await reader.read();
@@ -885,10 +997,15 @@ async function checkExpiredGift(x, me) {
 }
 async function checkExpiredGiftNet(x, me) {
   x.checkedDays = 0; x.hadErrors = false;
+  let logged = null;
+  try { logged = await channelLogged(x.channelLogin); } catch {}
+  if (logged === false) { x.status = 'nologs'; return; }         // канал не записывает ни один логгер — искать негде (и не нужно 404 на каждый день)
   for (const { d } of giftSearchDays(x)) {
     if (expiredBytes > EXPIRED_BUDGET) { x.status = 'limit'; return; }
-    let res = null;
-    for (const host of LOG_HOSTS) { if (hostDown(host)) continue; res = await scanDayForGift(host, x.channelLogin, d, me); if (res.ok) break; }
+    // основной логгер (с повтором); запасной — только если основной так и не ответил, и не из-за «слишком много запросов»
+    let res = await scanDayForGift(LOG_MAIN, x.channelLogin, d, me);
+    if (!res.ok) { await sleep(1500); res = await scanDayForGift(LOG_MAIN, x.channelLogin, d, me); }
+    if (!res.ok && res.error !== 'HTTP 429' && !hostDown(LOG_SPARE) && await spareHas(x.channelLogin)) res = await scanDayForGift(LOG_SPARE, x.channelLogin, d, me);
     x.checkedDays++;
     if (res?.found) { x.gift = res.found; x.status = 'gift'; return; }
     if (!res?.ok) x.hadErrors = true;
@@ -952,12 +1069,13 @@ function applySummary(c, sum, agg) {
   for (const [id, e] of Object.entries(sum.sv || {})) (agg.seventv[id] ||= { id, name: e.name, count: 0 }).count += e.count;
 }
 const monthIsFinal = m => Date.UTC(YEAR, m, 1) + 864e5 < Date.now();    // месяц закончился больше суток назад — логи уже не изменятся
+const monthKey = (c, login, m) => `lm:${c.logHost}:${c.login}:${login}:${YEAR}-${m}`;
 async function scanMonth(c, m, login, ctx, pause) {
-  const key = `lm:${c.logHost}:${c.login}:${login}:${YEAR}-${m}`, final = monthIsFinal(m);
+  const key = monthKey(c, login, m), final = monthIsFinal(m);
   let sum = final ? await idb.get(key) : null;
   if (sum) netStats.cached++;
   else {
-    const msgs = await fetchMonth(c.login, login, m, c.logHost, pause);
+    const msgs = await fetchMonth(c.login, login, m, c.logHost, pause, YEAR, spareFor(c));
     if (!msgs) return false;
     sum = summarize(msgs, await ctx.seven(c), ctx.sevenGlobal);
     if (final) idb.set(key, sum);
@@ -965,29 +1083,49 @@ async function scanMonth(c, m, login, ctx, pause) {
   applySummary(c, sum, ctx.agg);
   return true;
 }
-async function scanChannel(c, login, ctx, tries) {
-  const lst = await listUserLogs(c.login, login, tries);
-  Object.assign(c, { months: lst.months, allMonths: lst.allMonths, logHost: lst.host, scanned: true, listFailed: !!lst.listFailed, failedMonths: [] });
+// каналы, где сообщения почти наверняка есть (топ Recap, роли, добавленные вручную), спрашиваются сразу;
+// остальные (подписки, выгрузка данных) — сначала поиском «пишет ли канал хоть один логгер», чтобы не ловить 404
+const STRONG_TAGS = ['top', 'mod', 'vip', 'founder', 'sub', 'extra'];
+async function listChannel(c, login, tries, fresh = false) {
+  const tags = c.tags || [];
+  const lst = await listUserLogs(c.login, login, tries, { fresh: fresh || tags.includes('extra'), probe: !tags.some(t => STRONG_TAGS.includes(t)) });
+  Object.assign(c, { months: lst.months, allMonths: lst.allMonths, logHost: lst.host, logSources: lst.sources || null, scanned: true,
+                     listFailed: !!lst.listFailed, noLogs: lst.none || null, failedMonths: [] });
   mergeAnalysis(c, { count: 0 }, false);                // обнуляем счётчики канала
-  if (!lst.host) return;
-  await pool(lst.months, 2, async m => { if (!(await scanMonth(c, m, login, ctx))) c.failedMonths.push(m); });
+}
+async function scanMonths(c, login, ctx) {
+  if (!c.logHost || !c.months?.length) return;
+  await pool(c.months, 2, async m => { if (!(await scanMonth(c, m, login, ctx))) c.failedMonths.push(m); });
   c.failedMonths.sort((a, b) => a - b);
 }
-async function scanContext(agg) {
-  return { agg, sevenGlobal: await get7tvSet('global'), seven: async c => c.id ? await get7tvSet(c.id) : new Map() };
+async function scanChannel(c, login, ctx, tries) { await listChannel(c, login, tries, true); await scanMonths(c, login, ctx); }
+// смайлы 7TV заранее, пачками, — только для каналов, где месяцы будут скачиваться (текущий или ещё не сохранённые)
+async function scanContext(agg, chs = [], login = null) {
+  const need = [];
+  for (const c of chs) {
+    if (!c.logHost || !/^\d+$/.test(c.id || '')) continue;
+    for (const m of c.months || []) if (!monthIsFinal(m) || !(await idb.get(monthKey(c, login, m)))) { need.push(c.id); break; }
+  }
+  await prefetch7tv(need);
+  return { agg, sevenGlobal: await get7tvSet('global'), seven: async c => /^\d+$/.test(c.id || '') ? await get7tvSet(c.id) : new Map() };
 }
 async function scanChatLogs(list, login) {
-  const ctx = await scanContext({ twitch: {}, seventv: {} });
-  netStats.logs = 0; netStats.cached = 0;
-  prog.add(list.length);
-  await pool(list, 3, async c => { await scanChannel(c, login, ctx, 2); prog.tick(); });
+  netStats.logs = 0; netStats.cached = 0; netStats.limited = 0; netStats.skipped = 0;
+  for (const k in hostHealth) delete hostHealth[k];          // новый сбор — логгерам снова даётся шанс
+  spareListP = null;
+  prog.add(list.length * 2);
+  // 1) где есть логи: списки месяцев по каналам
+  await pool(list, 3, async c => { await listChannel(c, login, 2); prog.tick(); });
   // каналы, где не ответил даже список месяцев, — запрашиваем заново по одному
   const relist = list.filter(c => c.listFailed);
   if (relist.length && LOG_HOSTS.every(hostDown)) log(`⚠ логгеры недоступны — не проверено каналов: ${relist.length}`);
   else if (relist.length) {
-    log(`↻ повторно запрашиваю логи: ${relist.map(c => c.login).join(', ')}`);
-    for (const c of relist) { await sleep(hostDown(LOG_HOSTS[0]) ? 300 : 1500); await scanChannel(c, login, ctx, 4); }
+    log(`↻ повторно запрашиваю списки логов: ${relist.map(c => c.login).join(', ')}`);
+    for (const c of relist) { await sleep(hostDown(LOG_MAIN) ? 300 : 1500); await listChannel(c, login, 3, true); }
   }
+  // 2) смайлы 7TV одним запросом на 20 каналов; 3) сами месяцы логов
+  const ctx = await scanContext({ twitch: {}, seventv: {} }, list, login);
+  await pool(list, 3, async c => { await scanMonths(c, login, ctx); prog.tick(); });
   // второй, медленный проход по месяцам, которые не загрузились с первого раза
   const retry = list.filter(c => c.failedMonths?.length);
   if (retry.length) {
@@ -1003,7 +1141,11 @@ async function scanChatLogs(list, login) {
     if (c.failedMonths?.length) log(`⚠ ${c.login}: месяцы ${c.failedMonths.join(',')} так и не загрузились — сообщения за них не посчитаны`);
     if (c.listFailed) log(`⚠ ${c.login}: логгеры не ответили — канал не проверен`);
   }
-  log(`🌐 запросов к логгерам: ${netStats.logs}, месяцев взято из сохранённых: ${netStats.cached}`);
+  const none = list.filter(c => c.noLogs), notLogged = none.filter(c => c.noLogs === 'channel').length;
+  if (none.length) log(`📭 без твоих сообщений в логах: ${none.length} ${plural(none.length, 'канал', 'канала', 'каналов')}` +
+    (notLogged ? ` (из них ${notLogged} не записывает ни один логгер)` : ''));
+  log(`🌐 запросов к логгерам: ${netStats.logs}` + (netStats.limited ? ` (отклонено «слишком много запросов»: ${netStats.limited} — запросы шли с паузами)` : '') +
+      `; из сохранённого: месяцев ${netStats.cached}, списков ${netStats.skipped}`);
   return { twitch: Object.values(ctx.agg.twitch), seventv: Object.values(ctx.agg.seventv) };
 }
 
@@ -1012,9 +1154,10 @@ async function retryFailedLogs() {
   const fails = s.channels.filter(c => c.listFailed || c.failedMonths?.length);
   if (!fails.length) return;
   for (const k in hostHealth) delete hostHealth[k];          // даём логгерам ещё шанс
-  for (const k in hostSlots) Object.assign(hostSlots[k], { limit: 2, fails: 0, coolUntil: 0 });
+  spareListP = null;
+  for (const k in hostSlots) Object.assign(hostSlots[k], { limit: Math.min(2, hostSlots[k].max), fails: 0, coolUntil: 0 });
   begin(); log(`↻ повторяю загрузку логов: ${fails.map(c => c.login).join(', ')}`);
-  const ctx = await scanContext({ twitch: Object.fromEntries(s.emotes.twitch.map(e => [e.id, { ...e }])), seventv: Object.fromEntries(s.emotes.seventv.map(e => [e.id, { ...e }])) });
+  const ctx = await scanContext({ twitch: Object.fromEntries(s.emotes.twitch.map(e => [e.id, { ...e }])), seventv: Object.fromEntries(s.emotes.seventv.map(e => [e.id, { ...e }])) }, fails, s.me.login);
   prog.add(fails.length);
   for (const c of fails) {
     if (c.listFailed) await scanChannel(c, s.me.login, ctx, 4);              // канал не был проверен — целиком
@@ -1276,7 +1419,10 @@ async function handleGdpr(files) {
   $('#gdprStatus').textContent = `✓ ${fmtH(Object.values(acc).reduce((a, b) => a + b, 0) / 60)} ч просмотра за ${YEAR}, каналов: ${Object.keys(acc).length}`;
   if (state) render();
 }
-$('#clearCache').addEventListener('click', async () => { await idb.clear(); $('#cacheStatus').textContent = '✓ сохранённые данные удалены'; });
+$('#clearCache').addEventListener('click', async () => {
+  await idb.clear(); for (const k in sevenMaps) delete sevenMaps[k]; spareListP = null;
+  $('#cacheStatus').textContent = '✓ сохранённые данные удалены';
+});
 $('#gdpr').addEventListener('change', e => handleGdpr([...e.target.files]).catch(err => $('#gdprStatus').textContent = 'Ошибка: ' + err.message));
 
 // ---------- рендер ----------
@@ -1545,7 +1691,7 @@ function subsSlide(s) {
     : ex.status === 'loading' ? `<div class="note">⏳ Загружаю список истёкших подписок из Twitch…</div>`
     : ex.status === 'error' ? `<div class="note">⚠ Twitch не отдал истёкшие подписки: ${esc(ex.error)}. <button class="btn ghost small" id="expiredGo">Повторить</button></div>`
     : ex.status === 'checking' ? `<div class="note">⏳ Проверяю истёкшие подписки по логам каналов: ${exDone} из ${ex.items.length}, найдено подарков: ${exCnt('gift')} (загружено ${fmt(expiredBytes / 1048576)} МБ логов)…</div>`
-    : `<div class="note">Истёкших подписок с началом в ${YEAR}: <b>${ex.items.length}</b>. Подарками оказались <b>${exCnt('gift')}</b>${exCnt('nogift') ? `, без подарка в логах: ${exCnt('nogift')} (скорее всего, оплачены тобой)` : ''}.
+    : `<div class="note">Истёкших подписок с началом в ${YEAR}: <b>${ex.items.length}</b>. Подарками оказались <b>${exCnt('gift')}</b>${exCnt('nogift') ? `, без подарка в логах: ${exCnt('nogift')} (скорее всего, оплачены тобой)` : ''}${exCnt('nologs') ? `, на каналах, которые не записывает ни один логгер (проверить нельзя): ${exCnt('nologs')}` : ''}.
         ${exCnt('error') + exCnt('limit') ? `Не удалось проверить: ${exCnt('error') + exCnt('limit')}${exCnt('limit') ? ' (достигнут лимит загрузки логов)' : ''}. <button class="btn ghost small" id="expiredGo">Продолжить проверку</button>` : ''}
         <br><span class="hint">Как ищется: Twitch отдаёт канал и дату начала истёкшей подписки, а в логах чата этого канала за соседние дни ищется событие подарка именно тебе. Если логгер не записывал канал в тот день, подарок не найдётся.</span></div>`;
   return `<div class="slide" id="subsSlide">
@@ -1868,12 +2014,14 @@ function debugReport() {
     subs: (k => ({ gifted: k.gifted, giftedSrc: k.giftedSrc, giftedPerChannel: k.perCh.map(c => [c.login, c.giftsGiven]), received: k.received.length,
                    receivedTwitch: (s.giftSubs || []).length, receivedLogs: k.received.filter(r => r.src === 'logs').length }))(subsInfo(s)),
     clips: { mine: s.clips?.mine?.length || 0, mineTotal: s.clips?.mineTotal ?? null },
-    net: { logRequests: netStats.logs, fromCache: netStats.cached, hosts: Object.fromEntries(Object.entries(hostSlots).map(([h, v]) => [h, { limit: v.limit, fails: v.fails }])) },
+    net: { logRequests: netStats.logs, rateLimited: netStats.limited, monthsFromCache: netStats.cached, listsFromCache: netStats.skipped,
+           hosts: Object.fromEntries(Object.entries(hostSlots).map(([h, v]) => [h, { limit: v.limit, fails: v.fails }])) },
     expired: s.expired && { status: s.expired.status, error: s.expired.error, total: s.expired.total, inYear: s.expired.items.length, bytesMB: Math.round(expiredBytes / 1048576),
       statuses: s.expired.items.reduce((a, x) => (a[x.status || 'queued'] = (a[x.status || 'queued'] || 0) + 1, a), {}),
       items: s.expired.items.slice(0, 40).map(x => ({ channel: x.channelLogin, start: x.start, end: x.end, months: x.months, status: x.status, days: x.checkedDays, mass: x.gift?.mass, giftMonths: x.gift?.months })) },
     streaks: s.channels.filter(c => c.streak || c.sharedStreak || c.streakChecked).map(c => ({ login: c.login, current: c.streak || null, checked: !!c.streakChecked, shared: c.sharedStreak || null, shown: streakOf(c) })),
     logs: { scanned: s.channels.filter(c => c.scanned).length, withMessages: s.channels.filter(c => c.messages > 0).length,
+      noUserLogs: s.channels.filter(c => c.noLogs === 'user').length, channelNotLogged: s.channels.filter(c => c.noLogs === 'channel').length,
       failed: s.channels.filter(c => c.failedMonths?.length || c.listFailed).map(c => ({ login: c.login, listFailed: !!c.listFailed, months: c.failedMonths })), hosts: hostHealth }
   };
 }
